@@ -1,6 +1,6 @@
 <?php 
 
-    $host = "loclhost:3308";
+    $host = "localhost:3308";
     $database = "dms_db";
     $username = "root";
     $password = "";

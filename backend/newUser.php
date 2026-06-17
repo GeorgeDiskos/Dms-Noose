@@ -9,6 +9,7 @@
 
         if (empty($username) || empty($email) || empty($password)){
             echo json_encode(["status" => "error","message" => "Empty input not allowed"]);
+            exit;
         }
 
         $hashed_password = password_hash($password, PASSWORD_BCRYPT);
@@ -21,7 +22,7 @@
             $stmt = $conn->prepare($query);
 
             $stmt->bindParam(':username',$username);
-            $stmt->bindParam(':password',$hased_password);
+            $stmt->bindParam(':password',$hashed_password);
             $stmt->bindParam(':email',$email);
 
             $final = $stmt->execute();
@@ -29,11 +30,11 @@
             echo json_encode(["status" => "success", "message" => "User created"]);
 
         }catch(PDOException $e){
-            if($e->getCode() == 23000){
-                echo json_encode(["status" => "error","message" => "Username already exists"]);
-            }else{
-                echo json_encode(["status" => "error","message" => "database error"]);
-            }
+            echo json_encode([
+                "status" => "error", 
+                "message" => "SQL Error: " . $e->getMessage(),
+                "code" => $e->getCode()
+    ]);
         }
 
         exit;
