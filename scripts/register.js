@@ -1,5 +1,3 @@
-
-
 document.querySelector("#createAccount").addEventListener("click",function(){
     const name = document.querySelector('input[name="username"]').value;
     const email = document.querySelector('input[name="email"]').value;
@@ -7,10 +5,12 @@ document.querySelector("#createAccount").addEventListener("click",function(){
     const nameError = document.querySelector("#usernameError");
     const emailError = document.querySelector("#emailError");
     const passwordError = document.querySelector("#passwordError");
+    const screen = document.querySelector("#screen");
 
     nameError.textContent = '';
     emailError.textContent = '';
     passwordError.textContent = '';
+    screen.textContent = '';
 
     if (name.length < 3) {
         
@@ -53,11 +53,44 @@ document.querySelector("#createAccount").addEventListener("click",function(){
         return;
     }
 
-    
+    const userData = {
+        username: name,
+        email: email,
+        password: password
+    };
 
-
-
-
-
-
-})
+    fetch('backend/newUser.php',{
+        method: 'POST',
+        headers:{
+            'Content-Type':'application/json'
+        },
+        body: JSON.stringify(userData)
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error("Network response was not ok");
+        }
+        return response.json();
+    })
+    .then(data => {
+        
+        if (data.status === 'success') {
+            screen.textContent = "Account Created";
+            screen.style.color = "green";
+            window.location.href = 'login.html'; 
+        } else {
+            if (data.message.includes("Username")) {
+                nameError.textContent = data.message;
+                nameError.style.color = "red";
+            } else if (data.message.includes("Email")) {
+                emailError.textContent = data.message;
+                emailError.style.color = "red";
+            } else {
+                screen.textContent = "Error: " + data.message;
+            }
+        }
+    })
+    .catch(error => {
+        console.error("Fetch Error:", error);
+    });
+});
