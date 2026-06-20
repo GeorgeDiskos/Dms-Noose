@@ -1,4 +1,6 @@
-document.querySelector("#createAccount").addEventListener("click",function(){
+document.querySelector("#createAccount").addEventListener("click",function(e){
+    e.preventDefault();
+
     const name = document.querySelector('input[name="username"]').value;
     const email = document.querySelector('input[name="email"]').value;
     const password = document.querySelector('input[name="password"]').value;
@@ -6,14 +8,16 @@ document.querySelector("#createAccount").addEventListener("click",function(){
     const emailError = document.querySelector("#emailError");
     const passwordError = document.querySelector("#passwordError");
     const screen = document.querySelector("#screen");
+    const confirmpassword = document.querySelector('input[name="confirmpassword"]').value;
+    const confirmpasswordError = document.querySelector("#confirmpasswordError");
 
     nameError.textContent = '';
     emailError.textContent = '';
     passwordError.textContent = '';
     screen.textContent = '';
+    confirmpasswordError.textContent = '';
 
     if (name.length < 3) {
-        
         nameError.textContent = "Username must have more than 3 characters";
         nameError.style.color = "red";
         return; 
@@ -32,7 +36,7 @@ document.querySelector("#createAccount").addEventListener("click",function(){
         return;
     }
 
-    const hasUppercase = /[A-Z]/.test(password);
+    const hasUppercase = /[A-ZΑ-Ω]/.test(password);// english capital chars
     if(!hasUppercase){
         passwordError.textContent = "Password must contains at least 1 capital character. ";
         passwordError.style.color = "red";
@@ -50,6 +54,13 @@ document.querySelector("#createAccount").addEventListener("click",function(){
     if(!hasSymbols){
         passwordError.textContent = "Password must contains at least 2 of the following symbols: -!#$%&()[] ";
         passwordError.style.color = "red";
+        return;
+    }
+
+
+    if(password !== confirmpassword){
+        confirmpasswordError.style.color = "red";
+        confirmpasswordError.textContent = "Passwords do not match";
         return;
     }
 
