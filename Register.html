@@ -4,26 +4,50 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src = "scripts/register.js" defer></script>
+    <link rel="stylesheet" href="./styles/registerstyle.css">
+    <link rel="stylesheet" href="./styles/registermediastyle.css">
     <title>Register</title>
 </head>
-<body>
-            <label for="Username">Username:</label>
-            <p id ="usernameError" id = "usernameError"></p>
-            <input type="text" name = "username">
+<body>  
+    <div class="leftSide">
+        <img src="./assets/images/register_image.png" alt="" srcset="">
+    </div>
+    <div class="rightSide">
+        <p class = "title">Create Account</p>
+        <div class="formContainer">
+            <div class="usernameSection">
+                <label for="Username">Username:</label>
+                <p id ="usernameError" id = "usernameError"></p>
+                <input type="text" name = "username">
+            </div>
 
-            <label for="email">Email:</label>
-            <p id ="emailError" id = "emailError"></p>
-            <input type = "email" name = "email">
+            <div class="emailSection">
+                <label for="email">Email:</label>
+                <p id ="emailError" id = "emailError"></p>
+                <input type = "email" name = "email">
+            </div>
 
-            <label for="password">Password:</label>
-            <p id ="passwordError" id = "passwordError"></p>
-            <input type="password" name = "password">
+            <div class="passwordSection">
+                <label for="password">Password:</label>
+                <p id ="passwordError" id = "passwordError"></p>
+                <input type="password" name = "password">
+            </div>
 
-            <label for="comfirmpassword">Confirm Password</label>
-            <p id  = "confirmpasswordError"></p>
-            <input type="password" name = "confirmpassword">
+            <div class="confirmpasswordSection">
+                <label for="comfirmpassword">Confirm Password:</label>
+                <p id = "confirmpasswordError"></p>
+                <input type="password" name = "confirmpassword">
+            </div>
 
-            <button id = "createAccount" type = "button">Create Account</button>
-            <p id = "screen"></p>
+            <button id = "createAccountBtn" type = "button" class = "createBtn">Create Account</button>
+                <div class="already">
+                <p>Already have an account?</p>
+                <a href="./Log In.html" class = "">Log In</a>
+            </div>
+           
+            
+            <p id = "screen" class = "messagesScreen"></p>
+        </div>
+    </div>
 </body>
 </html>

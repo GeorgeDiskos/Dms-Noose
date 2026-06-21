@@ -1,0 +1,230 @@
+/* ==========================================================================
+   1. ΕΙΣΑΓΩΓΗ FONTS & ΜΗΔΕΝΙΣΜΟΣ (RESET)
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ==========================================================================
+   2. Ο ΠΑΤΕΡΑΣ (Flexbox στο Body για το 50-50 Χώρισμα)
+   ========================================================================== */
+body {
+    display: flex;
+    flex-direction: row; /* Βάζει leftSide και rightSide δίπλα-δίπλα */
+    min-height: 100vh;   /* Πιάνει όλο το ύψος της οθόνης */
+    width: 100%;
+    background-color: #03001e; /* Βασικό deep space φόντο */
+    font-family: 'Rajdhani', sans-serif;
+    overflow-x: hidden;
+}
+
+/* ==========================================================================
+   3. ΤΑ ΔΥΟ ΑΔΕΡΦΙΑ (leftSide & rightSide)
+   ========================================================================== */
+/* Κοινές ιδιότητες και για τις δύο πλευρές */
+.leftSide, .rightSide {
+    flex: 1;             /* Μοιράζει την οθόνη ακριβώς στη μέση (50% - 50%) */
+    display: flex;
+    justify-content: center; /* Κεντράρει το περιεχόμενο οριζόντια */
+    align-items: center;     /* Κεντράρει το περιεχόμενο κάθετα */
+    padding: 20px;
+}
+
+/* --- ΑΡΙΣΤΕΡΗ ΠΛΕΥΡΑ (The Cyberpunk Vibe) --- */
+.leftSide {
+    background: linear-gradient(135deg, #0d0221 0%, #03001e 100%);
+    border-right: 3px solid #c088f1; /* Νέο: Neon Μωβ κάθετη γραμμή διαχωρισμού */
+    box-shadow: 5px 0 15px rgba(192, 136, 241, 0.2); /* Λάμψη προς τα δεξιά */
+    text-align: center;
+}
+
+/* Στυλ για το κείμενο/logo στην αριστερή πλευρά */
+.leftSide h1 {
+    font-family: 'Orbitron', sans-serif;
+    color: #c088f1; /* Νέο: Neon Μωβ */
+    font-size: 64px;
+    letter-spacing: 4px;
+    text-shadow: 0 0 20px #c088f1, 0 0 5px #c088f1;
+    margin-bottom: 10px;
+}
+
+.leftSide p {
+    color: #16dbf8; /* Νέο: Φωτεινό Neon Light Blue */
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px rgba(22, 219, 248, 0.6);
+}
+
+/* --- ΔΕΞΙΑ ΠΛΕΥΡΑ (The Form Wrapper) --- */
+.rightSide {
+    background-color: #050505; /* Ελαφρώς πιο σκοτεινό μαύρο για αντίθεση */
+    display: flex;
+    flex-direction: column;
+}
+
+/* ==========================================================================
+   4. ΤΟ ΚΟΥΤΙ ΤΗΣ ΦΟΡΜΑΣ (formContainer)
+   ========================================================================== */
+.formContainer {
+    width: 100%;
+    max-width: 400px; /* Μαζεύει τη φόρμα για να μην απλώνεται */
+    background: rgba(13, 2, 33, 0.75); /* Ημιδιαφανές space violet */
+    padding: 40px;
+    border-radius: 12px;
+    
+    /* Νέο: Neon Light Blue Περίγραμμα και Λάμψη (Glow) */
+    border: 2px solid #16dbf8;
+    box-shadow: 0 0 25px #16dbf8, 
+                inset 0 0 15px rgba(22, 219, 248, 0.1);
+    backdrop-filter: blur(8px); /* Εφέ θολώματος πίσω από τη φόρμα */
+
+}
+
+/* ==========================================================================
+   5. ΣΤΟΙΧΕΙΑ ΦΟΡΜΑΣ (Inputs, Labels, Sections)
+   ========================================================================== */
+/* Τα Sections (usernameSection, emailSection, κλπ.) */
+.usernameSection, 
+.emailSection, 
+.passwordSection, 
+.confirmpasswordSection {
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column; /* Label πάνω, Input κάτω */
+}
+
+/* Τα Neon Labels */
+label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #16dbf8; /* Νέο: Neon Light Blue */
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 5px rgba(22, 219, 248, 0.5);
+}
+
+/* Τα Sci-Fi Inputs */
+input {
+    background-color: #0a0015;
+    border: 1px solid #c088f1; /* Νέο: Μωβ περίγραμμα αρχικά */
+    border-radius: 4px;
+    padding: 12px;
+    font-size: 16px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 500;
+    letter-spacing: 1px;
+    outline: none;
+    transition: all 0.3s ease; /* Ομαλό animation στις αλλαγές */
+}
+
+/* Όταν ο χρήστης κάνει κλικ (Focus) στο Input -> Γίνεται Light Blue Glow */
+input:focus {
+    border-color: #16dbf8;
+    box-shadow: 0 0 12px #16dbf8, inset 0 0 4px #16dbf8;
+    background-color: #0d0221;
+}
+
+input:not(:focus):hover {
+    border-color: #c088f1; /* Όταν περνάει το ποντίκι, ανάβει με το Μωβ */
+    box-shadow: 0 0 25px #c088f1, 0 0 4px #c088f1;
+    background-color: #0d0221;
+}
+
+/* ==========================================================================
+   6. ΚΟΥΜΠΙ & ΜΗΝΥΜΑΤΑ (Buttons & Error Screens)
+   ========================================================================== */
+/* Το Φωσφορίζον Κουμπί (Create Account) */
+.createBtn {
+    width: 100%;
+    padding: 14px;
+    background-color: transparent;
+    border: 2px solid #c088f1; /* Νέο: Μωβ Neon */
+    color: #c088f1;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 8px rgba(192, 136, 241, 0.3);
+}
+
+/* Hover εφέ στο κουμπί -> Γεμίζει με μωβ χρώμα και ανάβει έντονα */
+.createBtn:hover {
+    background-color: #c088f1;
+    color: #03001e;
+    box-shadow: 0 0 25px #c088f1, 0 0 5px #c088f1;
+    transform: translateY(-2px); /* Μικρό ανασήκωμα */
+}
+
+/* Τα μηνύματα λάθους (p) που ελέγχει η JavaScript */
+p[id$="Error"] {
+    font-size: 13px;
+    margin-top: 5px;
+    font-weight: 700;
+    color: #ff3333 !important; /* Cyber Red χρώμα για τα σφάλματα */
+    text-shadow: 0 0 5px rgba(255, 51, 51, 0.5);
+    min-height: 16px; /* Κρατάει σταθερό χώρο για να μην κουνιέται η φόρμα */
+}
+
+/* Το κεντρικό screen για το "Account Created" στην κάτω μεριά */
+.messagesScreen {
+    text-align: center;
+    margin-top: 15px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-shadow: 0 0 8px currentColor;
+}
+
+.leftSide img{
+    width: 400px;
+    box-shadow: 0 0 25px #c088f1, 0 0 5px #c088f1;
+    border: 2px solid #c088f1;
+    border-radius: 12px;
+}
+
+.rightSide .title{
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #16dbf8; /* Νέο: Neon Light Blue */
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 5px rgba(22, 219, 248, 0.5);
+    margin-bottom: 23px;
+
+}
+
+.already{
+    display: flex;
+    flex-direction: row;
+}
+
+.already p{
+    color: #16dbf8;
+}
+
+.already a{
+    color:#c088f1;
+}
+
+
+
+
+
+
+

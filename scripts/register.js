@@ -1,4 +1,4 @@
-document.querySelector("#createAccount").addEventListener("click",function(e){
+document.querySelector("#createAccountBtn").addEventListener("click",function(e){
     e.preventDefault();
 
     const name = document.querySelector('input[name="username"]').value;
@@ -10,6 +10,7 @@ document.querySelector("#createAccount").addEventListener("click",function(e){
     const screen = document.querySelector("#screen");
     const confirmpassword = document.querySelector('input[name="confirmpassword"]').value;
     const confirmpasswordError = document.querySelector("#confirmpasswordError");
+    const nameinputTag = document.querySelector('input[name="username"]');
 
     nameError.textContent = '';
     emailError.textContent = '';
@@ -88,7 +89,10 @@ document.querySelector("#createAccount").addEventListener("click",function(e){
         if (data.status === 'success') {
             screen.textContent = "Account Created";
             screen.style.color = "green";
-            window.location.href = 'login.html'; 
+            document.querySelector('input[name="username"]').value = '';
+            document.querySelector('input[name="email"]').value = '';
+            document.querySelector('input[name="password"]').value = '';
+            document.querySelector('input[name="confirmpassword"]').value = '';
         } else {
             if (data.message.includes("Username")) {
                 nameError.textContent = data.message;

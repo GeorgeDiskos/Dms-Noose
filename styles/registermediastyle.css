@@ -1,0 +1,56 @@
+/* ==========================================================================
+   7. RESPONSIVE DESIGN (Media Query για Κινητά & Τάμπλετ)
+   ========================================================================== */
+@media screen and (max-width: 768px) {
+    
+    body {
+        flex-direction: column;
+        overflow-y: auto; /* Επιτρέπει το scrolling προς τα κάτω */
+    }
+
+    .leftSide, .rightSide {
+        width: 100%;
+        flex: none;
+        padding: 15px; /* Μικρότερο padding για να κερδίσουμε χώρο */
+    }
+
+    /* --- ΠΑΝΩ ΠΛΕΥΡΑ (Εικόνα / Visual) --- */
+    .leftSide {
+        border-right: none;
+        border-bottom: 2px solid #c088f1; /* Οριζόντια μωβ γραμμή */
+        box-shadow: 0 4px 15px rgba(192, 136, 241, 0.15);
+        background: #0d0221;
+        padding: 20px 10px;
+    }
+
+    /* Ρύθμιση του card της εικόνας για να μην "κλέβει" όλο το ύψος */
+    .leftSide img, 
+    .leftSide .visual-card,
+    .leftSide [class*="card"] { 
+        width: 100%;
+        max-width: 340px; /* Περιορίζει το πλάτος για να μην απλώνει άσχημα */
+        height: auto;
+        max-height: 30vh; /* Το visual θα πιάνει το πολύ 30% του ύψους της οθόνης */
+        object-fit: cover; /* Κόβει σωστά την εικόνα αν χρειαστεί */
+        border-radius: 8px;
+    }
+
+    .leftSide h1 {
+        font-size: 32px; /* Πιο μαζεμένος τίτλος */
+        margin-bottom: 5px;
+    }
+
+    /* --- ΚΑΤΩ ΠΛΕΥΡΑ (Φόρμα) --- */
+    .rightSide {
+        background-color: #050505;
+        padding-top: 25px;
+    }
+
+    /* Η φόρμα απλώνει όμορφα στο κινητό */
+    .formContainer {
+        width: 100%;
+        max-width: 100%;
+        padding: 25px 20px;
+        box-shadow: 0 0 10px rgba(22, 219, 248, 0.1);
+    }
+}
