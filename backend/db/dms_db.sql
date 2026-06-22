@@ -51,6 +51,10 @@ CREATE TABLE favorites (
     FOREIGN KEY (track_id) REFERENCES tracks(id) ON DELETE CASCADE
 );
 
+ALTER TABLE users 
+ADD COLUMN token VARCHAR(64) DEFAULT NULL,
+ADD COLUMN is_active TINYINT(1) DEFAULT 0;
+
 
 
 
