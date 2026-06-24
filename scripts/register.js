@@ -102,6 +102,7 @@ document.querySelector("#createAccountBtn").addEventListener("click",function(e)
                 emailError.style.color = "red";
             } else {
                 screen.textContent = "Error: " + data.message;
+                screen.innerHTML.style.color = "#16dbf8";
             }
         }
     })
