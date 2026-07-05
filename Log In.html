@@ -4,15 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Log In</title>
+    <link rel="stylesheet" href="./styles/LogInStyle.css">
 </head>
 <body>
-    <form action="backend/logIn.php" method = 'post'>
-        <label for="username">Username</label>
-        <input type="text" name = 'username'>
-        <label for="password">Password</label>
-        <input type="password" name = 'password'>
-        <button type = "submit">Log In</button>
-        <a href="Register.html">Create Account</a>
+
+  
+    <h1 class="title">Log In</h1> 
+
+    <form action="backend/logIn.php" method="post">
+        
+        <label for="username">Username:</label>
+        <input type="text" name="username" autocomplete="off" required>
+        
+        <label for="password">Password:</label>
+        <input type="password" name="password" required>
+        
+        <button type="submit">Log In</button>
+        
+        <div class="footer-text">
+            <p>Don't have an account?</p>
+            <a href="Register.html">Register</a>
+        </div>
+        
     </form>
+
 </body>
 </html>

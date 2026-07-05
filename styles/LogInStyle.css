@@ -1,0 +1,139 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color:#050505;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    color: #ffffff;
+    padding: 20px;
+    font-family: 'Rajdhani', sans-serif;
+}
+
+
+.title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: #16dbf8; 
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-shadow: 0 0 5px rgba(22, 219, 248, 0.5); 
+    margin-bottom: 23px;
+    text-align: center;
+}
+
+form {
+    background: rgba(13, 2, 33, 0.75); 
+    padding: 40px;
+    border-radius: 12px;
+    border: 2px solid #16dbf8; 
+    box-shadow: 0 0 25px #16dbf8, inset 0 0 15px rgba(22, 219, 248, 0.1); 
+    backdrop-filter: blur(8px);
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+}
+
+
+
+label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #16dbf8; 
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 15px;
+    margin-top: 15px;
+    text-shadow: 0 0 5px rgba(22, 219, 248, 0.5);
+}
+
+input {
+    background-color: #0a0015;
+    border: 1px solid #c088f1; 
+    padding: 12px;
+    border-radius: 4px;
+    color: #fff;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 500;
+    letter-spacing: 1px;
+    outline: none;
+    transition: all 0.3s ease;
+}
+
+input:focus {
+    border-color: #16dbf8;
+    box-shadow: 0 0 12px #16dbf8, inset 0 0 4px #16dbf8;
+    background-color: #0d0221;
+}
+
+input:not(:focus):hover {
+    border-color: #c088f1; 
+    box-shadow: 0 0 25px #c088f1, 0 0 4px #c088f1;
+    background-color: #0d0221;
+}
+
+
+button {
+    width: 100%;
+    padding: 14px;
+    background-color: transparent;
+    border: 2px solid #c088f1;
+    color: #c088f1;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-top: 10px;
+    margin-bottom: 15px;
+    box-shadow: 0 0 8px rgba(192, 136, 241, 0.3); 
+    transition: all 0.3s ease;
+}
+
+button:hover {
+    background-color: #c088f1; 
+    color: #03001e;
+    box-shadow: 0 0 25px #c088f1, 0 0 5px #c088f1;
+    transform: translateY(-2px);
+}
+
+/* JavaScript Error Messages */
+p[id$="Error"] {
+    font-size: 13px;
+    margin-top: 5px;
+    font-weight: 700;
+    color: #ff3333 !important; 
+    text-shadow: 0 0 5px rgba(255, 51, 51, 0.5);
+    min-height: 16px; 
+}
+
+.footer-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.footer-text p {
+    color: #16dbf8;
+    font-family: 'Rajdhani', sans-serif;
+}
+
+.footer-text a {
+    color: #c088f1;
+    
+    font-family: 'Rajdhani', sans-serif;
+    
+}
+
