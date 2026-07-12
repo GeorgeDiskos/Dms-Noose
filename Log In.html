@@ -8,25 +8,31 @@
 </head>
 <body>
 
-  
     <h1 class="title">Log In</h1> 
 
-    <form action="backend/logIn.php" method="post">
-        
+    <form id="loginForm" action="backend/logIn.php" method="post">
+    
+    <div class="usernameSection">
         <label for="username">Username:</label>
-        <input type="text" name="username" autocomplete="off" required>
-        
+        <input type="text" name="username" id="username" autocomplete="off" required>
+        <p id="usernameError"></p>
+    </div>
+
+    <div class="passwordSection">
         <label for="password">Password:</label>
-        <input type="password" name="password" required>
-        
-        <button type="submit">Log In</button>
-        
-        <div class="footer-text">
-            <p>Don't have an account?</p>
-            <a href="Register.html">Register</a>
-        </div>
-        
-    </form>
+        <input type="password" name="password" id="password" required>
+        <p id="passwordError"></p>
+    </div>
+
+    <button type="submit" class="loginBtn">Log In</button>
+    
+    <div class="already">
+        <p>Don't have an account?</p>
+        <a href="Register.html">Register</a>
+    </div>
+</form>
+
+<div id="globalMessage" class="messagesScreen"></div>
 
 </body>
 </html>

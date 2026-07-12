@@ -1,6 +1,14 @@
 <?php 
     header('Content-Type: application/json');
-    require_once 'config/config.php';
+    require_once __DIR__ . '/config/config.php';
+
+    // Εισαγωγή των αρχείων του PHPMailer
+    require __DIR__ . '/PHPMailer/Exception.php';
+    require __DIR__ . '/PHPMailer/PHPMailer.php';
+    require __DIR__ . '/PHPMailer/SMTP.php';
+
+    use PHPMailer\PHPMailer\PHPMailer;
+    // Αφαιρέσαμε το use Exception για να μην μπερδεύεται η PHP
 
     $jsonInput = file_get_contents('php://input');
     $data = json_decode($jsonInput, true);
@@ -36,12 +44,17 @@
             exit;
         }
 
-        // 3. Προετοιμασία δεδομένων εγγραφής
-        $token = bin2hex(random_bytes(32)); // Παραγωγή του Verification Token
-        $hashed_password = password_hash($password, PASSWORD_BCRYPT);
-        $is_active = 0; // Ο χρήστης ξεκινάει ως ανενεργός μέχρι να επιβεβαιώσει το mail
+        // ------------------------------------------------------------------
+        // 🔥 ΕΝΑΡΞΗ TRANSACTION: Κλειδώνουμε τη βάση μέχρι να βεβαιωθούμε ότι έφυγε το mail
+        // ------------------------------------------------------------------
+        $conn->beginTransaction();
 
-        // 4. Εισαγωγή στη βάση δεδομένων
+        // 3. Προετοιμασία δεδομένων εγγραφής
+        $token = bin2hex(random_bytes(32)); 
+        $hashed_password = password_hash($password, PASSWORD_BCRYPT);
+        $is_active = 0; 
+
+        // 4. Προετοιμασία Εισαγωγής
         $query = "INSERT INTO users(username, email, password, token, is_active) VALUES (:username, :email, :password, :token, :is_active);";
         $stmt = $conn->prepare($query);
 
@@ -51,19 +64,66 @@
         $stmt->bindParam(':token', $token);
         $stmt->bindParam(':is_active', $is_active, PDO::PARAM_INT);
 
-        $stmt->execute();
+        $stmt->execute(); // Εκτελείται, αλλά ΔΕΝ αποθηκεύεται μόνιμα ακόμα!
 
-        // 5. ΕΠΙΤΥΧΙΑ ΕΓΓΡΑΦΗΣ (Χωρίς αποστολή email ακόμα)
+        // 5. ΠΡΟΣΠΑΘΕΙΑ ΑΠΟΣΤΟΛΗΣ EMAIL
+        $mail = new PHPMailer(true);
+
+        $mail->isSMTP();
+        $mail->Host       = 'sandbox.smtp.mailtrap.io';
+        $mail->SMTPAuth   = true;
+        $mail->Username   = 'b7254f8cfe4e98';
+        $mail->Password   = 'dec4661a367092';
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = 2525;
+        $mail->CharSet    = 'UTF-8';
+
+        $mail->setFrom('noose-system@cyberpunk.com', 'DMS NOOSE System');
+        $mail->addAddress($email, $username); 
+
+        $verificationLink = "http://localhost/Dms-Noose/verify.php?token=" . $token;
+
+        $mail->isHTML(true);
+        $mail->Subject = 'Activation Required | DMS NOOSE';
+        $mail->Body    = '
+            <div style="background-color: #03001e; color: #ffffff; padding: 30px; font-family: sans-serif; border-radius: 8px; max-width: 500px;">
+                <h1 style="color: #c088f1; border-bottom: 2px solid #16dbf8; padding-bottom: 10px; font-size: 24px;">ACCESS TERMINAL v1.0</h1>
+                <p style="font-size: 16px; color: #16dbf8;">Welcome to the network, <strong>' . htmlspecialchars($username) . '</strong>.</p>
+                <p style="font-size: 14px; line-height: 1.6;">Your account has been successfully initialized in the database. To lift the security firewall and gain system entry, you must verify your identity.</p>
+                <br>
+                <div style="text-align: center;">
+                    <a href="' . $verificationLink . '" 
+                       style="background-color: transparent; color: #c088f1; border: 2px solid #c088f1; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 4px; display: inline-block; letter-spacing: 1px;">
+                       ACTIVATE ACCOUNT
+                    </a>
+                </div>
+            </div>
+        ';
+
+        $mail->send();
+
+        // ------------------------------------------------------------------
+        // ✅ ΟΛΑ ΠΗΓΑΝ ΚΑΛΑ: Οριστικοποίηση της εγγραφής στη βάση (Commit)
+        // ------------------------------------------------------------------
+        $conn->commit();
+
         echo json_encode([
             "status" => "success", 
-            "message" => "User registered successfully in the database!"
+            "message" => "Registration successful! Verification email transmitted to your terminal."
         ]);
 
-    } catch(PDOException $e) {
-        echo json_encode([
-            "status" => "error", 
-            "message" => "SQL Error: " . $e->getMessage()
-        ]);
+    } catch (PDOException $e) {
+        // Αν σκάσει η βάση πριν το mail
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        echo json_encode(["status" => "error", "message" => "SQL Error: " . $e->getMessage()]);
+    } catch (\Exception $e) {
+        // 🔥 ΑΝ ΣΚΑΣΕΙ ΤΟ EMAIL: Κάνουμε Rollback και ο χρήστης ΔΕΝ δημιουργείται!
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        echo json_encode(["status" => "error", "message" => "Terminal Error: " . $e->getMessage()]);
     }
     exit;
 ?>
