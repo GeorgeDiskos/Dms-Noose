@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     
     // Βήμα Α: Φορτώνουμε το Navbar Component
-    fetch('./components/navbar.html')
+    fetch('../includes/header.html')
         .then(response => response.text())
         .then(html => {
             document.getElementById('global-navbar').innerHTML = html;
