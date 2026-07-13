@@ -10,29 +10,29 @@
 
     <h1 class="title">Log In</h1> 
 
-    <form id="loginForm" action="backend/logIn.php" method="post">
-    
-    <div class="usernameSection">
-        <label for="username">Username:</label>
-        <input type="text" name="username" id="username" autocomplete="off" required>
-        <p id="usernameError"></p>
-    </div>
+    <form id="loginForm" method="post">
+        <div class="usernameSection">
+            <label for="username">Username:</label>
+            <input type="text" name="username" id="username" autocomplete="off" required>
+            <p id="usernameError"></p>
+        </div>
 
-    <div class="passwordSection">
-        <label for="password">Password:</label>
-        <input type="password" name="password" id="password" required>
-        <p id="passwordError"></p>
-    </div>
+        <div class="passwordSection">
+            <label for="password">Password:</label>
+            <input type="password" name="password" id="password" required>
+            <p id="passwordError"></p>
+        </div>
 
-    <button type="submit" class="loginBtn">Log In</button>
-    
-    <div class="already">
-        <p>Don't have an account?</p>
-        <a href="Register.html">Register</a>
-    </div>
-</form>
+        <button type="submit" class="loginBtn">Log In</button>
+        
+        <div class="already">
+            <p>Don't have an account?</p>
+            <a href="Register.html">Register</a>
+        </div>
+    </form>
 
-<div id="globalMessage" class="messagesScreen"></div>
+    <div id="globalMessage" class="messagesScreen"></div>
 
+    <script src="./scripts/login-efects.js"></script>
 </body>
 </html>

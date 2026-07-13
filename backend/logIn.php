@@ -5,9 +5,13 @@ header('Content-Type: application/json');
 // Σύνδεση με τη βάση δεδομένων
 require_once __DIR__ . '/config/config.php';
 
-// Παίρνουμε τα δεδομένα από το POST form
-$username = $_POST['username'] ?? '';
-$password = $_POST['password'] ?? '';
+// ΔΙΑΒΑΣΜΑ JSON: Παίρνουμε το raw input από το JavaScript fetch
+$jsonInput = file_get_contents('php://input');
+$data = json_decode($jsonInput, true);
+
+// Αντιστοίχιση των μεταβλητών
+$username = $data['username'] ?? '';
+$password = $data['password'] ?? '';
 
 // 1. Έλεγχος για άδεια πεδία
 if (empty($username) || empty($password)) {
@@ -23,13 +27,13 @@ try {
     
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // 3. Έλεγχος αν υπάρχει ο χρήστης
+    // 3. ΑΣΦΑΛΗΣ ΕΛΕΓΧΟΣ: Αν δεν υπάρχει ο χρήστης
     if (!$user) {
         echo json_encode(["status" => "error", "message" => "Invalid username or password."]);
         exit;
     }
 
-    // 4. Έλεγχος αν ο κωδικός είναι σωστός
+    // 4. ΑΣΦΑΛΗΣ ΕΛΕΓΧΟΣ: Αν ο κωδικός είναι λάθος
     if (!password_verify($password, $user['password'])) {
         echo json_encode(["status" => "error", "message" => "Invalid username or password."]);
         exit;
@@ -54,3 +58,4 @@ try {
     echo json_encode(["status" => "error", "message" => "Database Error: " . $e->getMessage()]);
 }
 exit;
+?>

@@ -3,9 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Cyber Network - Home</title>
+    <link rel="stylesheet" href="./styles/LogInStyle.css"> 
 </head>
 <body>
-    
+
+    <header>
+        <div class="logo">
+            <h2>CYBER-NET</h2>
+        </div>
+        <nav id="authMenu">
+            <a href="Log In.html" class="nav-link">Log In</a>
+            <a href="Register.html" class="nav-link">Register</a>
+        </nav>
+    </header>
+
+    <main class="main-container">
+        <h1 class="title">Welcome to the Matrix</h1>
+        <p class="subtitle">Stream transmissions, sync credentials, explore the grid.</p>
+
+        <div class="audio-player-card">
+            <h3>Now Playing: Transmission_01.mp3</h3>
+            
+            <audio id="cyberAudio" src="./assets/audio/track1.mp3"></audio>
+
+            <div class="player-controls">
+                <button id="playBtn" class="loginBtn">PLAY</button>
+                <button id="pauseBtn" class="loginBtn" style="background: #ff3333;">PAUSE</button>
+            </div>
+            
+            <div class="volume-section" style="margin-top: 15px;">
+                <label for="volumeSlider">Volume:</label>
+                <input type="range" id="volumeSlider" min="0" max="1" step="0.1" value="0.5">
+            </div>
+        </div>
+    </main>
+
+    <script src="./scripts/home.js"></script>
 </body>
 </html>
