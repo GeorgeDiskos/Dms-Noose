@@ -75,7 +75,7 @@ if (isset($_GET['token'])) {
             <?php echo $message; ?>
         </p>
 
-        <a href="login.html" class="loginBtn" style="display: block; text-align: center; text-decoration: none;">Proceed to Log In</a>
+        <a href="Log In.html" class="loginBtn" style="display: block; text-align: center; text-decoration: none;">Proceed to Log In</a>
     </div>
 
 </body>

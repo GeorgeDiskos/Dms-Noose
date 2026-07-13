@@ -1,27 +1,43 @@
 document.addEventListener('DOMContentLoaded', function() {
-    // Παίρνουμε τα references από το DOM
-    const audio = document.getElementById('cyberAudio');
-    const playBtn = document.getElementById('playBtn');
-    const pauseBtn = document.getElementById('pauseBtn');
-    const volumeSlider = document.getElementById('volumeSlider');
+    
+    // Βήμα Α: Φορτώνουμε το Navbar Component
+    fetch('./components/navbar.html')
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('global-navbar').innerHTML = html;
+            
+            // Μόλις το navbar μπει επιτυχώς στη σελίδα, ελέγχουμε αν υπάρχει σύνδεση
+            checkAuth();
+        })
+        .catch(err => console.error('Error loading navbar:', err));
 
-    // 1. Λειτουργία Play
-    playBtn.addEventListener('click', function() {
-        audio.play().then(() => {
-            console.log("Audio started playing...");
-        }).catch(error => {
-            console.error("Playback failed. Check if file path is correct:", error);
-        });
-    });
+    // Βήμα Β: Έλεγχος αν ο χρήστης είναι συνδεδεμένος
+    function checkAuth() {
+        fetch('./backend/check_session.php')
+            .then(response => response.json())
+            .then(data => {
+                const authSection = document.getElementById('authSection');
+                
+                if (data.logged_in === true) {
+                    // Αν είναι συνδεδεμένος, σβήνουμε το "Log In / Register" 
+                    // και βάζουμε το Όνομα και το "Log Out"
+                    authSection.innerHTML = `
+                        <span class="user-welcome" style="color: #16dbf8; margin-right: 15px; font-weight: bold;">
+                            Welcome, ${data.username}
+                        </span>
+                        <a href="#" id="logoutBtn" class="nav-btn" style="border: 1px solid #ff3333; color: #ff3333; text-decoration: none; padding: 8px 16px; border-radius: 4px;">
+                            Log Out
+                        </a>
+                    `;
 
-    // 2. Λειτουργία Pause
-    pauseBtn.addEventListener('click', function() {
-        audio.pause();
-        console.log("Audio paused.");
-    });
-
-    // 3. Έλεγχος Έντασης (Volume)
-    volumeSlider.addEventListener('input', function() {
-        audio.volume = this.value;
-    });
+                    // Ενεργοποίηση του Log Out κουμπιού
+                    document.getElementById('logoutBtn').addEventListener('click', function(e) {
+                        e.preventDefault();
+                        alert('Logging out...');
+                        // Εδώ θα μπει η καταστροφή του session αργότερα
+                    });
+                }
+            })
+            .catch(err => console.error('Error checking session:', err));
+    }
 });
