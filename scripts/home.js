@@ -13,7 +13,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Βήμα Β: Έλεγχος αν ο χρήστης είναι συνδεδεμένος
     function checkAuth() {
-        fetch('./backend/check_session.php')
+        fetch('./backend/check_session.php', {
+            method: 'GET',
+            cache: 'no-store'
+        })
             .then(response => response.json())
             .then(data => {
                 const authSection = document.getElementById('authSection');
@@ -22,20 +25,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Αν είναι συνδεδεμένος, σβήνουμε το "Log In / Register" 
                     // και βάζουμε το Όνομα και το "Log Out"
                     authSection.innerHTML = `
-                        <span class="user-welcome" style="color: #16dbf8; margin-right: 15px; font-weight: bold;">
-                            Welcome, ${data.username}
-                        </span>
-                        <a href="#" id="logoutBtn" class="nav-btn" style="border: 1px solid #ff3333; color: #ff3333; text-decoration: none; padding: 8px 16px; border-radius: 4px;">
+                        <a href="profile.html" class="user-welcome" style="color: #16dbf8; margin-right: 15px; font-weight: bold; text-decoration: none; cursor: pointer;">
+                            👤 ${data.username}
+                        </a>
+                        <a href="./backend/logout.php" class="nav-btn" style="border: 1px solid #ff3333; color: #ff3333; text-decoration: none; padding: 8px 16px; border-radius: 4px;">
                             Log Out
                         </a>
                     `;
-
-                    // Ενεργοποίηση του Log Out κουμπιού
-                    document.getElementById('logoutBtn').addEventListener('click', function(e) {
-                        e.preventDefault();
-                        alert('Logging out...');
-                        // Εδώ θα μπει η καταστροφή του session αργότερα
-                    });
                 }
             })
             .catch(err => console.error('Error checking session:', err));
