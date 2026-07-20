@@ -97,6 +97,8 @@
         </div>
     </main>
 
+    <div id="site-footer"></div>
+
     <script src="./scripts/home.js"></script>
     <script>
         // Προσέχω το session όταν φορτώνει η σελίδα
@@ -109,7 +111,7 @@
                         document.getElementById('profileUserId').textContent = data.user_id;
                     } else {
                         // Αν δεν είναι συνδεδεμένος, πήγαινε στο login
-                        window.location.href = 'Log In.html';
+                        window.location.href = './index.html';
                     }
                 })
                 .catch(err => console.error('Error loading profile:', err));
@@ -124,7 +126,14 @@
         }
 
         // Φορτώνουμε τα δεδομένα του προφίλ όταν ανοίγει η σελίδα
-        document.addEventListener('DOMContentLoaded', loadProfileData);
+        document.addEventListener('DOMContentLoaded', function() {
+            loadProfileData();
+            fetch('./includes/footer.html')
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('site-footer').innerHTML = html;
+                });
+        });
     </script>
 </body>
 </html>

@@ -34,7 +34,7 @@ document.getElementById('loginForm').addEventListener('submit', function(e) {
             
             // Ανακατεύθυνση μετά από 2 δευτερόλεπτα
             setTimeout(() => { 
-                window.location.href = 'index.html'; 
+                window.location.href = 'index.html';
             }, 2000);
             
         } else {

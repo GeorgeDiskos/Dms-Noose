@@ -1,16 +1,22 @@
 <?php
 session_start();
 
-// Clear session variables
-$_SESSION = [];
+// Καθαρισμός όλων των μεταβλητών session
+$_SESSION = array();
 
-// Destroy the session cookie
-if (session_id() != "") {
-    setcookie(session_name(), '', time() - 2592000, '/');
+// Διαγραφή του session cookie
+if (ini_get("session.use_cookies")) {
+    $params = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 42000,
+        $params["path"], $params["domain"],
+        $params["secure"], $params["httponly"]
+    );
 }
+
+// Καταστροφή του session
 session_destroy();
 
-// Redirect to the logout confirmation page
-header("Location: ../logout.html");
+// Redirect στην αρχική σελίδα index.html
+header("Location: ../index.html");
 exit;
 ?>
