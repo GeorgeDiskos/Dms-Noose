@@ -17,16 +17,14 @@ body {
 /* ===== NAVBAR STYLING ===== */
 .navbar-container {
     display: flex;
-    justify-content: space-between;
+    justify-content: space-between; /* Σπρώχνει Αριστερά, Μέση, Δεξιά */
     align-items: center;
-    padding: 20px 40px;
-    background: rgba(5, 5, 5, 0.85);
-    border-bottom: 2px solid #c088f1;
-    box-shadow: 0 4px 20px rgba(192, 136, 241, 0.2);
-    backdrop-filter: blur(10px);
-    position: sticky;
-    top: 0;
-    z-index: 100;
+    padding: 15px 30px;
+    background: rgba(13, 2, 33, 0.9);
+    border-bottom: 1px solid #16dbf8;
+    box-shadow: 0 0 15px rgba(22, 219, 248, 0.2);
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .logo h2 {
@@ -427,4 +425,99 @@ body {
     .nav-link {
         font-size: 12px;
     }
+}
+
+/* --- Cyber Dropdown (Based on Video Architecture) --- */
+.dropdown {
+    position: relative;
+    display: inline-block;
+    min-width: 120px;
+}
+
+.dropdown * {
+    box-sizing: border-box;
+}
+
+/* Το κουμπί επιλογής */
+.select {
+    background: rgba(13, 2, 33, 0.8);
+    color: #16dbf8;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid transparent;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.select:hover {
+    color: #c088f1;
+    text-shadow: 0 0 8px #c088f1;
+}
+
+/* Όταν ενεργοποιείται το Dropdown με Click */
+.select-clicked {
+    border: 1px solid #16dbf8;
+    box-shadow: 0 0 10px #16dbf8;
+    color: #16dbf8;
+}
+
+/* Το Βέλος (Caret Animation) */
+.caret {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #16dbf8;
+    margin-left: px;
+    transition: transform 0.3s ease;
+}
+
+.caret-rotate {
+    transform: rotate(180deg);
+    border-top-color: #c088f1;
+}
+
+/* Το Μενού Λίστα */
+.menu {
+    list-style: none;
+    padding: 6px 0;
+    background: rgba(13, 2, 33, 0.95);
+    border: 1px solid #16dbf8;
+    box-shadow: 0 0 15px rgba(22, 219, 248, 0.4);
+    border-radius: 4px;
+    position: absolute;
+    top: 120%;
+    left: 0;
+    width: 100%;
+    min-width: 140px;
+    opacity: 0;
+    display: none;
+    transition: opacity 0.2s ease;
+    z-index: 1000;
+}
+
+.menu li {
+    padding: 10px 14px;
+    color: #16dbf8;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.menu li:hover {
+    background: rgba(22, 219, 248, 0.15);
+    color: #c088f1;
+    text-shadow: 0 0 8px #c088f1;
+    padding-left: 5px;
+}
+
+/* Κατάσταση Active / Open */
+.menu-open {
+    display: block;
+    opacity: 1;
 }

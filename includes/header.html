@@ -1,15 +1,33 @@
 <div class="navbar-container">
+    <!-- 1. ΑΡΙΣΤΕΡΑ: Τίτλος / Logo -->
     <div class="logo">
-        <a href="index.html"><h2>DMS - Official</h2></a>
+        <a href="index.html" style="text-decoration: none;">
+            <h2 style="margin: 0; color: #16dbf8; font-weight: 800; letter-spacing: 2px; text-shadow: 0 0 10px #16dbf8;">CYBER-NET</h2>
+        </a>
     </div>
 
+    <!-- 2. ΜΕΣΗ: Τα Links του Μενού -->
     <nav class="nav-links">
         <a href="index.html" class="nav-link active">Home</a>
         <a href="library.html" class="nav-link">Music Library</a>
-        <a href="eshop.html" class="nav-link">E-shop</a>
+        
+        <!-- Dropdown E-shop -->
+        <div class="dropdown">
+            <div class="select">
+                <span class="selected">E-shop</span>
+                <div class="caret"></div>
+            </div>
+            <ul class="menu">
+                <li onclick="window.location.href='eshop.html'">All E-shop</li>
+                <li onclick="window.location.href='eshop-audio.html'">Audio</li>
+                <li onclick="window.location.href='eshop-merch.html'">Merch</li>
+            </ul>
+        </div>
+
         <a href="booking.html" class="nav-link">Book Studio</a>
     </nav>
 
+    <!-- 3. ΔΕΞΙΑ: Auth / Profile Section -->
     <div id="authSection" class="auth-buttons">
         <a href="Log In.html" class="nav-btn login-nav-btn">Log In</a>
         <a href="Register.html" class="nav-btn register-nav-btn">Register</a>
