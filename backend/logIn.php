@@ -21,7 +21,7 @@ if (empty($username) || empty($password)) {
 
 try {
     // 2. Αναζήτηση του χρήστη στη βάση δεδομένων
-    $stmt = $conn->prepare("SELECT id, username, password, is_active FROM users WHERE username = :username");
+    $stmt = $conn->prepare("SELECT id, username, password, role, is_active FROM users WHERE username = :username");
     $stmt->bindParam(":username", $username);
     $stmt->execute();
     
@@ -46,8 +46,10 @@ try {
     }
 
     // 6. ΕΠΙΤΥΧΙΑ: Δημιουργία Session
+    $_SESSION['logged_in'] = true;
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
+    $_SESSION['role'] = strtolower($user['role'] ?? 'user');
 
     echo json_encode([
         "status" => "success",

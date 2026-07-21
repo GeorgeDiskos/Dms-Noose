@@ -56,18 +56,25 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Αν ο χρήστης είναι admin, προσθέτουμε και το Dashboard link στο nav-links αν δεν υπάρχει
         const navLinks = navbarContainer.querySelector('.nav-links');
-        if (loggedIn && role === 'admin' && navLinks) {
-            if (!document.getElementById('adminDashboardLink')) {
-                const dashboardLink = document.createElement('a');
-                dashboardLink.id = 'adminDashboardLink';
-                dashboardLink.href = 'admin_dashboard.php';
-                dashboardLink.className = 'nav-link';
-                dashboardLink.style.color = '#ff3333';
-                dashboardLink.style.fontWeight = 'bold';
-                dashboardLink.textContent = 'Dashboard';
-                navLinks.appendChild(dashboardLink);
+        if (navLinks) {
+            const adminLink = navLinks.querySelector('#adminDashboardLink');
+            const normalizedRole = String(role || 'user').toLowerCase();
+            const isAdmin = loggedIn && normalizedRole.includes('admin');
+
+            if (isAdmin) {
+                if (!adminLink) {
+                    const dashboardLink = document.createElement('a');
+                    dashboardLink.id = 'adminDashboardLink';
+                    dashboardLink.href = 'admin_dashboard.php';
+                    dashboardLink.className = 'nav-link';
+                    dashboardLink.style.color = '#ff3333';
+                    dashboardLink.style.fontWeight = 'bold';
+                    dashboardLink.textContent = 'Option Panel';
+                    navLinks.appendChild(dashboardLink);
+                }
+            } else if (adminLink) {
+                adminLink.remove();
             }
         }
 

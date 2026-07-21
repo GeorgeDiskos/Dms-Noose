@@ -1,0 +1,104 @@
+<?php
+session_start();
+
+$role = strtolower($_SESSION['role'] ?? 'user');
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !== 'admin') {
+    header("Location: index.html");
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBER-NET | Admin Portal</title>
+    <link rel="stylesheet" href="styles/homeStyle.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
+            color: #fff;
+            font-family: Arial, sans-serif;
+        }
+
+        .admin-container {
+            max-width: 900px;
+            margin: 50px auto;
+            padding: 30px;
+            background: rgba(13, 2, 33, 0.95);
+            border: 1px solid #ff3333;
+            box-shadow: 0 0 24px rgba(255, 51, 51, 0.25);
+            border-radius: 10px;
+        }
+
+        .admin-container h2 {
+            color: #ff3333;
+            text-shadow: 0 0 8px #ff3333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .admin-container p {
+            text-align: center;
+            color: #b7b7d5;
+            margin-bottom: 28px;
+        }
+
+        .portal-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+        }
+
+        .portal-card {
+            display: block;
+            padding: 20px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid #16dbf8;
+            border-radius: 8px;
+            color: #fff;
+            text-decoration: none;
+            transition: 0.3s ease;
+        }
+
+        .portal-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 16px rgba(22, 219, 248, 0.2);
+        }
+
+        .portal-card h3 {
+            margin: 0 0 8px;
+            color: #16dbf8;
+        }
+
+        .portal-card p {
+            margin: 0;
+            text-align: left;
+            color: #d9d9f0;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="global-navbar"></div>
+
+    <div class="admin-container">
+        <h2>⚡ Administration Portal</h2>
+        <p>Select an area to manage the site.</p>
+
+        <div class="portal-grid">
+            <a href="new_playlist.php" class="portal-card">
+                <h3>🎵 New Playlist</h3>
+                <p>Create a new album or playlist entry.</p>
+            </a>
+
+            <a href="index.html" class="portal-card">
+                <h3>🏠 Site Home</h3>
+                <p>Return to the public site.</p>
+            </a>
+        </div>
+    </div>
+
+    <script src="scripts/home.js"></script>
+</body>
+</html>
