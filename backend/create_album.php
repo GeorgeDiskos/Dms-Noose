@@ -20,6 +20,25 @@ $cover_image = 'default_cover.jpg';
 $tracks = $_POST['tracks'] ?? [];
 $trackFiles = $_FILES['track_files'] ?? null;
 
+if (!is_array($tracks) || $tracks === []) {
+    $trackTitles = $_POST['track_titles'] ?? [];
+    $trackArtists = $_POST['track_artists'] ?? [];
+    $tracks = [];
+
+    $trackCount = max(count((array) $trackTitles), count((array) $trackArtists));
+    for ($i = 0; $i < $trackCount; $i++) {
+        $trackTitle = trim($trackTitles[$i] ?? '');
+        if ($trackTitle === '') {
+            continue;
+        }
+
+        $tracks[] = [
+            'title' => $trackTitle,
+            'artist' => trim($trackArtists[$i] ?? '')
+        ];
+    }
+}
+
 $trackUploadDir = dirname(__DIR__) . '/uploads/tracks/';
 if (!is_dir($trackUploadDir)) {
     mkdir($trackUploadDir, 0755, true);
@@ -45,7 +64,7 @@ if (isset($_FILES['cover']) && is_array($_FILES['cover']) && $_FILES['cover']['e
         }
 
         $destPath = $coverUploadDir . $newFileName;
-        if (move_uploaded_file($fileTmpPath, $destPath)) {
+        if (is_uploaded_file($fileTmpPath) && move_uploaded_file($fileTmpPath, $destPath)) {
             $cover_image = $newFileName;
         }
     }
@@ -94,21 +113,23 @@ try {
             }
 
             $audioFile = null;
+            $fileTmpPath = $trackFiles['tmp_name'][$index] ?? null;
+            $fileError = $trackFiles['error'][$index] ?? UPLOAD_ERR_NO_FILE;
+            $fileName = $trackFiles['name'][$index] ?? '';
+
             if (
                 is_array($trackFiles) &&
-                isset($trackFiles['tmp_name'][$index]) &&
-                isset($trackFiles['error'][$index]) &&
-                $trackFiles['error'][$index] === UPLOAD_ERR_OK
+                is_string($fileTmpPath) &&
+                $fileTmpPath !== '' &&
+                $fileError === UPLOAD_ERR_OK
             ) {
-                $fileTmpPath = $trackFiles['tmp_name'][$index];
-                $fileName = $trackFiles['name'][$index];
                 $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
                 $allowedAudioExtensions = ['mp3', 'wav', 'm4a', 'ogg', 'aac'];
 
                 if (in_array($fileExtension, $allowedAudioExtensions, true)) {
                     $newFileName = md5(time() . $fileName . microtime(true)) . '.' . $fileExtension;
                     $destPath = $trackUploadDir . $newFileName;
-                    if (move_uploaded_file($fileTmpPath, $destPath)) {
+                    if (is_uploaded_file($fileTmpPath) && move_uploaded_file($fileTmpPath, $destPath)) {
                         $audioFile = $newFileName;
                     }
                 }

@@ -153,7 +153,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                     <div class="track-entry">
                         <input type="text" name="tracks[0][title]" placeholder="Track title">
                         <input type="text" name="tracks[0][artist]" placeholder="Artist">
-                        <input type="file" name="track_files[]" accept="audio/*">
+                        <input type="file" name="track_files[0]" accept="audio/*">
                     </div>
                 </div>
                 <button type="button" class="add-track-btn" id="addTrackBtn">+ Add another track</button>
@@ -169,16 +169,19 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <script>
         let trackIndex = 1;
 
+        function buildTrackRow(index) {
+            return `
+                <div class="track-entry">
+                    <input type="text" name="tracks[${index}][title]" placeholder="Track title">
+                    <input type="text" name="tracks[${index}][artist]" placeholder="Artist">
+                    <input type="file" name="track_files[${index}]" accept="audio/*">
+                </div>
+            `;
+        }
+
         document.getElementById('addTrackBtn').addEventListener('click', function() {
             const container = document.getElementById('trackFields');
-            const row = document.createElement('div');
-            row.className = 'track-entry';
-            row.innerHTML = `
-                <input type="text" name="tracks[${trackIndex}][title]" placeholder="Track title">
-                <input type="text" name="tracks[${trackIndex}][artist]" placeholder="Artist">
-                <input type="file" name="track_files[]" accept="audio/*">
-            `;
-            container.appendChild(row);
+            container.insertAdjacentHTML('beforeend', buildTrackRow(trackIndex));
             trackIndex += 1;
         });
 
@@ -198,13 +201,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                     msgDiv.style.color = '#00ff66';
                     msgDiv.textContent = data.message;
                     this.reset();
-                    document.getElementById('trackFields').innerHTML = `
-                        <div class="track-entry">
-                            <input type="text" name="tracks[0][title]" placeholder="Track title">
-                            <input type="text" name="tracks[0][artist]" placeholder="Artist">
-                            <input type="file" name="track_files[]" accept="audio/*">
-                        </div>
-                    `;
+                    document.getElementById('trackFields').innerHTML = buildTrackRow(0);
                     trackIndex = 1;
                 } else {
                     msgDiv.style.color = '#ff3333';
