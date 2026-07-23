@@ -14,6 +14,151 @@ document.addEventListener('DOMContentLoaded', function() {
             .replace(/'/g, '&#39;');
     }
 
+    // ── GLOBAL CART (persisted via localStorage, available on every page) ──
+    const CART_KEY = 'cyberCart';
+
+    function getCart() {
+        try {
+            return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveCart(cart) {
+        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        renderCart();
+    }
+
+    function addToCart(beat) {
+        const cart = getCart();
+        if (cart.some(item => item.id === beat.id)) return false;
+        cart.push({
+            id: beat.id,
+            title: beat.title,
+            producer: beat.producer,
+            price: Number(beat.price),
+            cover: beat.cover_image || beat.cover || ''
+        });
+        saveCart(cart);
+
+        if (!window.CyberAuth.loggedIn && sessionStorage.getItem('cyberGuestPromptShown') !== '1') {
+            openAuthGate();
+        }
+
+        return true;
+    }
+
+    function removeFromCart(id) {
+        saveCart(getCart().filter(item => item.id !== id));
+    }
+
+    function renderCart() {
+        const cart = getCart();
+
+        const badge = document.getElementById('navCartBadge');
+        if (badge) badge.textContent = cart.length;
+
+        const itemsDiv = document.getElementById('cartItems');
+        if (itemsDiv) {
+            if (!cart.length) {
+                itemsDiv.innerHTML = '<div class="cart-empty">Your cart is empty.<br>Add some beats to get started.</div>';
+            } else {
+                itemsDiv.innerHTML = cart.map(item => {
+                    const cover = item.cover && item.cover !== 'default_cover.jpg'
+                        ? `uploads/covers/${escapeHtml(item.cover)}`
+                        : 'assets/images/default_cover.jpg';
+                    return `
+                        <div class="cart-item">
+                            <img src="${cover}" alt="${escapeHtml(item.title)}" onerror="this.src='assets/images/default_cover.jpg'">
+                            <div class="cart-item-info">
+                                <p class="cart-item-title">${escapeHtml(item.title)}</p>
+                                <p class="cart-item-meta">${escapeHtml(item.producer || '')}</p>
+                            </div>
+                            <span class="cart-item-price">€${item.price.toFixed(2)}</span>
+                            <button class="cart-item-remove" data-remove-id="${item.id}">✕</button>
+                        </div>`;
+                }).join('');
+                itemsDiv.querySelectorAll('[data-remove-id]').forEach(btn => {
+                    btn.addEventListener('click', () => removeFromCart(Number(btn.dataset.removeId)));
+                });
+            }
+        }
+
+        const totalEl = document.getElementById('cartTotal');
+        if (totalEl) {
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            totalEl.textContent = `€${total.toFixed(2)}`;
+        }
+
+        const checkoutBtn = document.getElementById('checkoutBtn');
+        if (checkoutBtn) checkoutBtn.disabled = cart.length === 0;
+
+        document.dispatchEvent(new CustomEvent('cybercart:update', { detail: { cart } }));
+    }
+
+    function openCartPanel() {
+        const panel = document.getElementById('cartPanel');
+        const overlay = document.getElementById('cartOverlay');
+        if (panel) panel.classList.add('active');
+        if (overlay) overlay.classList.add('active');
+    }
+
+    function closeCartPanel() {
+        const panel = document.getElementById('cartPanel');
+        const overlay = document.getElementById('cartOverlay');
+        if (panel) panel.classList.remove('active');
+        if (overlay) overlay.classList.remove('active');
+    }
+
+    function initCart() {
+        const toggleBtn = document.getElementById('cartToggleBtn');
+        const closeBtn = document.getElementById('closeCartBtn');
+        const overlay = document.getElementById('cartOverlay');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+
+        if (toggleBtn) toggleBtn.addEventListener('click', openCartPanel);
+        if (closeBtn) closeBtn.addEventListener('click', closeCartPanel);
+        if (overlay) overlay.addEventListener('click', closeCartPanel);
+        if (checkoutBtn) {
+            checkoutBtn.addEventListener('click', () => {
+                alert('Checkout is not available yet — stay tuned!');
+            });
+        }
+
+        renderCart();
+    }
+
+    window.CyberCart = { getCart, addToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
+
+    // ── AUTH GATE (asks guests to sign in / register / continue as guest) ──
+    window.CyberAuth = { loggedIn: false, username: '', role: 'user' };
+
+    function openAuthGate() {
+        const overlay = document.getElementById('authGateOverlay');
+        const modal = document.getElementById('authGateModal');
+        if (overlay) overlay.classList.add('active');
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeAuthGate() {
+        const overlay = document.getElementById('authGateOverlay');
+        const modal = document.getElementById('authGateModal');
+        if (overlay) overlay.classList.remove('active');
+        if (modal) modal.classList.remove('active');
+        sessionStorage.setItem('cyberGuestPromptShown', '1');
+    }
+
+    function initAuthGate() {
+        const overlay = document.getElementById('authGateOverlay');
+        const closeBtn = document.getElementById('authGateClose');
+        const guestBtn = document.getElementById('authGateGuestBtn');
+
+        if (overlay) overlay.addEventListener('click', closeAuthGate);
+        if (closeBtn) closeBtn.addEventListener('click', closeAuthGate);
+        if (guestBtn) guestBtn.addEventListener('click', closeAuthGate);
+    }
+
     // Συνάρτηση για τα Dropdowns (Βασισμένη στη λογική του βίντεο)
     function initDropdowns() {
         const dropdowns = document.querySelectorAll('.dropdown');
@@ -116,9 +261,11 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .then(html => {
                 navbarContainer.innerHTML = html;
-                
+
                 // Ενεργοποιούμε τα dropdowns αμέσως μόλις μπει το HTML
                 initDropdowns();
+                initCart();
+                initAuthGate();
             });
     }
 
@@ -132,9 +279,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     return response.json();
                 })
                 .then(data => {
+                    window.CyberAuth = {
+                        loggedIn: data.logged_in === true,
+                        username: data.username || '',
+                        role: data.role || 'user'
+                    };
                     renderAuthSection(
-                        data.logged_in === true, 
-                        data.username || '', 
+                        data.logged_in === true,
+                        data.username || '',
                         data.role || 'user'
                     );
                 });

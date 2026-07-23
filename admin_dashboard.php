@@ -13,7 +13,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Admin Portal</title>
-    <link rel="stylesheet" href="styles/homeStyle.css">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=3">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -92,6 +92,16 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 <p>Create a new album or playlist entry.</p>
             </a>
 
+            <a href="manage_playlists.php" class="portal-card">
+                <h3>✏️ Edit Playlists</h3>
+                <p>Edit or delete existing albums and playlists.</p>
+            </a>
+
+            <a href="manage_shop.php" class="portal-card">
+                <h3>🛒 Manage Shop</h3>
+                <p>Add, edit or remove beats sold in the shop.</p>
+            </a>
+
             <a href="index.html" class="portal-card">
                 <h3>🏠 Site Home</h3>
                 <p>Return to the public site.</p>
@@ -99,6 +109,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         </div>
     </div>
 
-    <script src="scripts/home.js"></script>
+    <script src="scripts/home.js?v=3"></script>
 </body>
 </html>

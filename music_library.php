@@ -7,7 +7,7 @@ session_start();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Music Library</title>
-    <link rel="stylesheet" href="styles/homeStyle.css">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=3">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -152,43 +152,95 @@ session_start();
         }
 
         /* CUSTOM AUDIO PLAYER */
-        .cyber-audio {
-            width: 100%;
-            height: 32px;
-            appearance: none;
-            -webkit-appearance: none;
-            background: transparent;
-            outline: none;
-            border: none;
-        }
-
-        /* Override browser default audio player */
-        audio::-webkit-media-controls-panel {
+        .cyber-player {
+            display: flex;
+            align-items: center;
+            gap: 10px;
             background: rgba(22,219,248,0.06);
             border: 1px solid rgba(22,219,248,0.25);
-            border-radius: 6px;
+            border-radius: 20px;
+            padding: 6px 12px;
         }
 
-        audio::-webkit-media-controls-play-button {
-            background-color: #16dbf8;
+        .cp-play {
+            flex-shrink: 0;
+            width: 26px;
+            height: 26px;
+            border: none;
             border-radius: 50%;
-            filter: invert(0);
+            background: #16dbf8;
+            color: #03001e;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
         }
 
-        audio::-webkit-media-controls-current-time-display,
-        audio::-webkit-media-controls-time-remaining-display {
-            color: #16dbf8;
+        .cp-play:hover {
+            box-shadow: 0 0 10px rgba(22,219,248,0.7);
         }
 
-        audio::-webkit-media-controls-timeline {
-            background-color: rgba(22,219,248,0.2);
+        .cp-time {
+            flex-shrink: 0;
+            color: #b7b7d5;
+            font-size: 11px;
+            min-width: 32px;
+            text-align: center;
+        }
+
+        .cp-seek {
+            flex: 1;
+            appearance: none;
+            -webkit-appearance: none;
+            height: 4px;
             border-radius: 4px;
-            height: 3px;
+            background: rgba(22,219,248,0.2);
+            outline: none;
+            cursor: pointer;
         }
 
-        audio::-webkit-media-controls-volume-slider {
-            background-color: rgba(192,136,241,0.3);
+        .cp-seek::-webkit-slider-runnable-track {
+            height: 4px;
             border-radius: 4px;
+            background: transparent;
+        }
+
+        .cp-seek::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            margin-top: -4px;
+            border-radius: 50%;
+            background: #16dbf8;
+            box-shadow: 0 0 8px rgba(22,219,248,0.8);
+            cursor: pointer;
+        }
+
+        .cp-seek::-moz-range-track {
+            height: 4px;
+            border-radius: 4px;
+            background: rgba(22,219,248,0.2);
+        }
+
+        .cp-seek::-moz-range-thumb {
+            width: 12px;
+            height: 12px;
+            border: none;
+            border-radius: 50%;
+            background: #16dbf8;
+            box-shadow: 0 0 8px rgba(22,219,248,0.8);
+            cursor: pointer;
+        }
+
+        .cp-mute {
+            flex-shrink: 0;
+            background: none;
+            border: none;
+            color: #c088f1;
+            font-size: 13px;
+            cursor: pointer;
         }
 
         .empty-state {
@@ -212,12 +264,12 @@ session_start();
         <div id="libraryContent" class="playlist-grid"></div>
     </div>
 
-    <script src="scripts/home.js"></script>
+    <script src="scripts/home.js?v=3"></script>
     <script>
         async function loadLibrary() {
             const container = document.getElementById('libraryContent');
             try {
-                const response = await fetch('./backend/get_library.php');
+                const response = await fetch('./backend/get_library.php', { cache: 'no-store' });
                 const data = await response.json();
 
                 if (!data.success || !Array.isArray(data.albums) || data.albums.length === 0) {
@@ -232,10 +284,17 @@ session_start();
 
                     const trackMarkup = (album.tracks || []).map(track => {
                         const audioPlayer = track.audio_file
-                            ? `<audio class="cyber-audio" controls preload="none">
-                                <source src="uploads/tracks/${escapeHtml(track.audio_file)}" type="audio/mpeg">
-                                <source src="uploads/tracks/${escapeHtml(track.audio_file)}" type="audio/wav">
-                               </audio>`
+                            ? `<div class="cyber-player">
+                                <audio preload="metadata">
+                                    <source src="uploads/tracks/${escapeHtml(track.audio_file)}" type="audio/mpeg">
+                                    <source src="uploads/tracks/${escapeHtml(track.audio_file)}" type="audio/wav">
+                                </audio>
+                                <button type="button" class="cp-play" aria-label="Play">▶</button>
+                                <span class="cp-time cp-current">0:00</span>
+                                <input type="range" class="cp-seek" min="0" max="100" value="0" step="0.1">
+                                <span class="cp-time cp-duration">0:00</span>
+                                <button type="button" class="cp-mute" aria-label="Mute">🔊</button>
+                               </div>`
                             : '';
 
                         const duration = track.duration
@@ -270,9 +329,72 @@ session_start();
                         </div>`;
                 }).join('');
 
+                initPlayers(container);
+
             } catch (err) {
                 container.innerHTML = '<div class="empty-state">// CONNECTION LOST — UNABLE TO LOAD TRANSMISSIONS</div>';
             }
+        }
+
+        function initPlayers(root) {
+            root.querySelectorAll('.cyber-player').forEach(player => {
+                const audio = player.querySelector('audio');
+                const playBtn = player.querySelector('.cp-play');
+                const seek = player.querySelector('.cp-seek');
+                const curEl = player.querySelector('.cp-current');
+                const durEl = player.querySelector('.cp-duration');
+                const muteBtn = player.querySelector('.cp-mute');
+
+                playBtn.addEventListener('click', () => {
+                    if (audio.paused) {
+                        document.querySelectorAll('.cyber-player audio').forEach(a => {
+                            if (a !== audio) a.pause();
+                        });
+                        audio.play();
+                    } else {
+                        audio.pause();
+                    }
+                });
+
+                audio.addEventListener('play', () => { playBtn.textContent = '⏸'; });
+                audio.addEventListener('pause', () => { playBtn.textContent = '▶'; });
+                audio.addEventListener('ended', () => {
+                    playBtn.textContent = '▶';
+                    seek.value = 0;
+                    seek.style.background = 'rgba(22,219,248,0.2)';
+                });
+
+                audio.addEventListener('loadedmetadata', () => {
+                    durEl.textContent = formatTime(audio.duration);
+                });
+
+                audio.addEventListener('timeupdate', () => {
+                    curEl.textContent = formatTime(audio.currentTime);
+                    if (audio.duration) {
+                        const pct = (audio.currentTime / audio.duration) * 100;
+                        seek.value = pct;
+                        seek.style.background = `linear-gradient(to right, #16dbf8 ${pct}%, rgba(22,219,248,0.2) ${pct}%)`;
+                    }
+                });
+
+                seek.addEventListener('input', () => {
+                    if (audio.duration) {
+                        audio.currentTime = (seek.value / 100) * audio.duration;
+                    }
+                });
+
+                muteBtn.addEventListener('click', () => {
+                    audio.muted = !audio.muted;
+                    muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+                });
+            });
+        }
+
+        function formatTime(seconds) {
+            if (!isFinite(seconds) || seconds < 0) return '0:00';
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
         }
 
         function escapeHtml(value) {

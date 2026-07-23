@@ -13,7 +13,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | New Playlist</title>
-    <link rel="stylesheet" href="styles/homeStyle.css">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=3">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -165,7 +165,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         <div id="msg"></div>
     </div>
 
-    <script src="scripts/home.js"></script>
+    <script src="scripts/home.js?v=3"></script>
     <script>
         let trackIndex = 1;
 

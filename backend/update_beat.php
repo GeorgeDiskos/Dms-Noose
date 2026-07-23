@@ -1,0 +1,85 @@
+<?php
+session_start();
+header('Content-Type: application/json');
+require_once __DIR__ . '/config/config.php';
+
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || strtolower($_SESSION['role'] ?? '') !== 'admin') {
+    echo json_encode(["success" => false, "message" => "Unauthorized."]);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    echo json_encode(["success" => false, "message" => "Invalid method."]);
+    exit;
+}
+
+$MUSIC_KEYS = ['C Major','C Minor','C# Major','C# Minor','D Major','D Minor','D# Major','D# Minor',
+    'E Major','E Minor','F Major','F Minor','F# Major','F# Minor','G Major','G Minor',
+    'G# Major','G# Minor','A Major','A Minor','A# Major','A# Minor','B Major','B Minor'];
+
+$beatId    = (int)($_POST['beat_id'] ?? 0);
+$title     = trim($_POST['title'] ?? '');
+$producer  = trim($_POST['producer'] ?? '');
+$genre     = trim($_POST['genre'] ?? '');
+$bpm       = !empty($_POST['bpm']) ? (int)$_POST['bpm'] : null;
+$price     = isset($_POST['price']) ? (float)$_POST['price'] : 0;
+$music_key = trim($_POST['music_key'] ?? '');
+$music_key = in_array($music_key, $MUSIC_KEYS, true) ? $music_key : null;
+
+if (!$beatId || $title === '') {
+    echo json_encode(["success" => false, "message" => "Missing required fields."]);
+    exit;
+}
+
+if ($price < 0) {
+    echo json_encode(["success" => false, "message" => "Price cannot be negative."]);
+    exit;
+}
+
+try {
+    $sql = "UPDATE beats SET title=:title, producer=:producer, genre=:genre, bpm=:bpm, price=:price, music_key=:music_key";
+    $params = [
+        ':title'     => $title,
+        ':producer'  => $producer,
+        ':genre'     => $genre,
+        ':bpm'       => $bpm,
+        ':price'     => $price,
+        ':music_key' => $music_key,
+        ':id'        => $beatId
+    ];
+
+    if (isset($_FILES['cover']) && $_FILES['cover']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['cover']['name'], PATHINFO_EXTENSION));
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $newName = md5(time() . $_FILES['cover']['name']) . '.' . $ext;
+            $dir = dirname(__DIR__) . '/uploads/covers/';
+            if (!is_dir($dir)) mkdir($dir, 0755, true);
+            if (is_uploaded_file($_FILES['cover']['tmp_name']) && move_uploaded_file($_FILES['cover']['tmp_name'], $dir . $newName)) {
+                $sql .= ", cover_image=:cover_image";
+                $params[':cover_image'] = $newName;
+            }
+        }
+    }
+
+    if (isset($_FILES['audio']) && $_FILES['audio']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['audio']['name'], PATHINFO_EXTENSION));
+        if (in_array($ext, ['mp3', 'wav', 'm4a', 'ogg', 'aac'], true)) {
+            $newName = md5(time() . $_FILES['audio']['name'] . microtime(true)) . '.' . $ext;
+            $dir = dirname(__DIR__) . '/uploads/tracks/';
+            if (!is_dir($dir)) mkdir($dir, 0755, true);
+            if (is_uploaded_file($_FILES['audio']['tmp_name']) && move_uploaded_file($_FILES['audio']['tmp_name'], $dir . $newName)) {
+                $sql .= ", audio_file=:audio_file";
+                $params[':audio_file'] = $newName;
+            }
+        }
+    }
+
+    $sql .= " WHERE id=:id";
+    $stmt = $conn->prepare($sql);
+    $stmt->execute($params);
+
+    echo json_encode(["success" => true]);
+} catch (PDOException $e) {
+    echo json_encode(["success" => false, "message" => $e->getMessage()]);
+}
+?>

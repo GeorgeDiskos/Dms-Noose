@@ -11,25 +11,52 @@
         <a href="index.html" class="nav-link active">Home</a>
         <a href="music_library.php" class="nav-link">Music Library</a>
         
-        <!-- Dropdown E-shop -->
-        <div class="dropdown">
-            <div class="select">
-                <span class="selected">E-shop</span>
-                <div class="caret"></div>
-            </div>
-            <ul class="menu">
-                <li onclick="window.location.href='eshop.html'">All E-shop</li>
-                <li onclick="window.location.href='eshop-audio.html'">Audio</li>
-                <li onclick="window.location.href='eshop-merch.html'">Merch</li>
-            </ul>
-        </div>
+        <a href="shop.php" class="nav-link">Shop</a>
 
         <a href="booking.html" class="nav-link">Book Studio</a>
     </nav>
 
-    <!-- 3. ΔΕΞΙΑ: Auth / Profile Section -->
-    <div id="authSection" class="auth-buttons">
-        <a href="Log In.html" class="nav-btn login-nav-btn">Log In</a>
-        <a href="Register.html" class="nav-btn register-nav-btn">Register</a>
+    <!-- 3. ΔΕΞΙΑ: Cart + Auth / Profile Section -->
+    <div class="nav-right">
+        <button type="button" id="cartToggleBtn" class="cart-nav-btn" aria-label="Open cart">
+            <img src="includes/media/icons/cart.png" alt="Cart" class="cart-nav-icon">
+            <span class="cart-badge" id="navCartBadge">0</span>
+        </button>
+
+        <div id="authSection" class="auth-buttons">
+            <a href="Log In.html" class="nav-btn login-nav-btn">Log In</a>
+            <a href="Register.html" class="nav-btn register-nav-btn">Register</a>
+        </div>
+    </div>
+</div>
+
+<!-- CART PANEL (global, available on every page) -->
+<div class="cart-overlay" id="cartOverlay"></div>
+<div class="cart-panel" id="cartPanel">
+    <div class="cart-header">
+        <h3>🛒 YOUR CART</h3>
+        <button class="cart-close" id="closeCartBtn">&times;</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-footer">
+        <div class="cart-total">
+            <span>TOTAL</span>
+            <span id="cartTotal">€0.00</span>
+        </div>
+        <button class="btn-checkout" id="checkoutBtn">CHECKOUT</button>
+    </div>
+</div>
+
+<!-- AUTH GATE (global, prompts guests to sign in / register once per session) -->
+<div class="auth-gate-overlay" id="authGateOverlay"></div>
+<div class="auth-gate-modal" id="authGateModal">
+    <button class="auth-gate-close" id="authGateClose">&times;</button>
+    <div class="auth-gate-icon">🛒</div>
+    <h3>Item added to your cart!</h3>
+    <p>Sign in or create an account to save your cart across visits — or keep browsing as a guest.</p>
+    <div class="auth-gate-actions">
+        <a href="Log In.html" class="auth-gate-btn auth-gate-signin">🔐 Sign In</a>
+        <a href="Register.html" class="auth-gate-btn auth-gate-register">📝 Create Account</a>
+        <button type="button" class="auth-gate-btn auth-gate-guest" id="authGateGuestBtn">👤 Continue as Guest</button>
     </div>
 </div>
