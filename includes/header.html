@@ -11,7 +11,16 @@
         <a href="index.html" class="nav-link">Home</a>
         <a href="music_library.php" class="nav-link">Music Library</a>
         
-        <a href="shop.php" class="nav-link">Shop</a>
+        <div class="dropdown">
+            <div class="select nav-link" data-pages="shop.php,merch.php">
+                <span class="selected">Shop</span>
+                <div class="caret"></div>
+            </div>
+            <ul class="menu">
+                <li onclick="window.location.href='shop.php'">Beats</li>
+                <li onclick="window.location.href='merch.php'">Merch</li>
+            </ul>
+        </div>
 
         <a href="booking.html" class="nav-link">Book Studio</a>
     </nav>

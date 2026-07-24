@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function removeFromCart(id) {
-        saveCart(getCart().filter(item => item.id !== id));
+        saveCart(getCart().filter(item => String(item.id) !== String(id)));
     }
 
     function renderCart() {
@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>`;
                 }).join('');
                 itemsDiv.querySelectorAll('[data-remove-id]').forEach(btn => {
-                    btn.addEventListener('click', () => removeFromCart(Number(btn.dataset.removeId)));
+                    btn.addEventListener('click', () => removeFromCart(btn.dataset.removeId));
                 });
             }
         }
@@ -258,6 +258,12 @@ document.addEventListener('DOMContentLoaded', function() {
         if (currentPage === '') currentPage = 'index.html';
 
         navLinks.forEach(link => {
+            const pagesAttr = link.getAttribute('data-pages');
+            if (pagesAttr) {
+                const pages = pagesAttr.split(',').map(p => p.trim());
+                link.classList.toggle('active', pages.includes(currentPage));
+                return;
+            }
             const linkPage = (link.getAttribute('href') || '').split('/').pop();
             link.classList.toggle('active', linkPage === currentPage);
         });
