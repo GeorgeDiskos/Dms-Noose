@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>CYBER-NET | Digital Music Network</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=5">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=9">
 </head>
 <body>
 
@@ -49,7 +49,7 @@
 
     <script src="./scripts/home.js?v=5"></script>
     <script>
-        fetch('./includes/footer.html')
+        fetch('./includes/footer.html', { cache: 'no-store' })
             .then(response => response.text())
             .then(html => {
                 document.getElementById('site-footer').innerHTML = html;

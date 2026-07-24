@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>User Profile</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=5">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=9">
     <style>
         .profile-container {
             background: rgba(13, 2, 33, 0.75);
@@ -149,7 +149,7 @@
         // Φορτώνουμε τα δεδομένα του προφίλ όταν ανοίγει η σελίδα
         document.addEventListener('DOMContentLoaded', function() {
             loadProfileData();
-            fetch('./includes/footer.html')
+            fetch('./includes/footer.html', { cache: 'no-store' })
                 .then(response => response.text())
                 .then(html => {
                     document.getElementById('site-footer').innerHTML = html;

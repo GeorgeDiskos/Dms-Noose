@@ -614,20 +614,27 @@ body {
 }
 
 .social-links a {
-    color: #ffffff;
-    text-decoration: none;
-    padding: 8px 12px;
-    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
     border: 1px solid rgba(22, 219, 248, 0.35);
+    background: rgba(255, 255, 255, 0.50);
     transition: all 0.25s ease;
-    font-size: 13px;
 }
 
 .social-links a:hover {
-    background: linear-gradient(90deg, #16dbf8, #c088f1);
-    color: #03001e;
-    border-color: transparent;
-    box-shadow: 0 0 14px rgba(22, 219, 248, 0.35);
+    border-color: #16dbf8;
+    box-shadow: 0 0 16px rgba(22, 219, 248, 0.45);
+    transform: translateY(-3px);
+}
+
+.social-icon {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
 }
 
 .feature-card {
