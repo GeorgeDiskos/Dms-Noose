@@ -32,14 +32,21 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function addToCart(beat) {
         const cart = getCart();
-        if (cart.some(item => item.id === beat.id)) return false;
-        cart.push({
-            id: beat.id,
-            title: beat.title,
-            producer: beat.producer,
-            price: Number(beat.price),
-            cover: beat.cover_image || beat.cover || ''
-        });
+        const qty = Math.max(1, parseInt(beat.qty, 10) || 1);
+
+        const existing = cart.find(item => item.id === beat.id);
+        if (existing) {
+            existing.qty = (existing.qty || 1) + qty;
+        } else {
+            cart.push({
+                id: beat.id,
+                title: beat.title,
+                producer: beat.producer,
+                price: Number(beat.price),
+                cover: beat.cover_image || beat.cover || '',
+                qty: qty
+            });
+        }
         saveCart(cart);
         return true;
     }
@@ -65,7 +72,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const cart = getCart();
 
         const badge = document.getElementById('navCartBadge');
-        if (badge) badge.textContent = cart.length;
+        if (badge) badge.textContent = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
 
         const itemsDiv = document.getElementById('cartItems');
         if (itemsDiv) {
@@ -76,14 +83,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     const cover = item.cover && item.cover !== 'default_cover.jpg'
                         ? `uploads/covers/${escapeHtml(item.cover)}`
                         : 'assets/images/default_cover.jpg';
+                    const qty = item.qty || 1;
                     return `
                         <div class="cart-item">
                             <img src="${cover}" alt="${escapeHtml(item.title)}" onerror="this.src='assets/images/default_cover.jpg'">
                             <div class="cart-item-info">
                                 <p class="cart-item-title">${escapeHtml(item.title)}</p>
-                                <p class="cart-item-meta">${escapeHtml(item.producer || '')}</p>
+                                <p class="cart-item-meta">${escapeHtml(item.producer || '')}${qty > 1 ? ` &nbsp;•&nbsp; ×${qty}` : ''}</p>
                             </div>
-                            <span class="cart-item-price">€${item.price.toFixed(2)}</span>
+                            <span class="cart-item-price">€${(item.price * qty).toFixed(2)}</span>
                             <button class="cart-item-remove" data-remove-id="${item.id}">✕</button>
                         </div>`;
                 }).join('');
@@ -95,7 +103,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const totalEl = document.getElementById('cartTotal');
         if (totalEl) {
-            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            const total = cart.reduce((sum, item) => sum + item.price * (item.qty || 1), 0);
             totalEl.textContent = `€${total.toFixed(2)}`;
         }
 

@@ -14,13 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $itemId      = (int)($_POST['item_id'] ?? 0);
-$title       = trim($_POST['title'] ?? '');
-$category    = trim($_POST['category'] ?? '');
 $description = trim($_POST['description'] ?? '');
 $price       = isset($_POST['price']) ? (float)$_POST['price'] : 0;
-$sizes       = json_decode($_POST['sizes'] ?? '[]', true) ?: [];
 
-if (!$itemId || $title === '') {
+if (!$itemId) {
     echo json_encode(["success" => false, "message" => "Missing required fields."]);
     exit;
 }
@@ -31,10 +28,8 @@ if ($price < 0) {
 }
 
 try {
-    $sql = "UPDATE merch SET title=:title, category=:category, description=:description, price=:price";
+    $sql = "UPDATE merch SET description=:description, price=:price";
     $params = [
-        ':title'       => $title,
-        ':category'    => $category,
         ':description' => $description,
         ':price'       => $price,
         ':id'          => $itemId
@@ -56,22 +51,6 @@ try {
     $sql .= " WHERE id=:id";
     $stmt = $conn->prepare($sql);
     $stmt->execute($params);
-
-    // Replace all size/stock rows
-    $conn->prepare("DELETE FROM merch_sizes WHERE merch_id = :id")->execute([':id' => $itemId]);
-
-    if (!empty($sizes)) {
-        $sizeStmt = $conn->prepare("INSERT INTO merch_sizes (merch_id, size, stock) VALUES (:merch_id, :size, :stock)");
-        foreach ($sizes as $row) {
-            $size = trim($row['size'] ?? '');
-            if ($size === '') continue;
-            $sizeStmt->execute([
-                ':merch_id' => $itemId,
-                ':size'     => $size,
-                ':stock'    => max(0, (int)($row['stock'] ?? 0))
-            ]);
-        }
-    }
 
     echo json_encode(["success" => true]);
 } catch (PDOException $e) {

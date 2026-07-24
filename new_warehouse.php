@@ -12,7 +12,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CYBER-NET | New Merch Item</title>
+    <title>CYBER-NET | New Warehouse Product</title>
     <link rel="stylesheet" href="styles/homeStyle.css?v=10">
     <style>
         body {
@@ -84,6 +84,21 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             min-height: 80px;
         }
 
+        .form-group input[type="file"] {
+            padding: 8px;
+            color: #b7b7d5;
+        }
+
+        .photo-hint {
+            margin: 6px 0 0;
+            font-size: 12px;
+            color: #7d7d9c;
+        }
+
+        .photo-hint.error {
+            color: #ff3333;
+        }
+
         .size-entry {
             display: grid;
             grid-template-columns: 1fr 1fr auto;
@@ -149,14 +164,14 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <div id="global-navbar"></div>
 
     <div class="page-container">
-        <a href="admin_dashboard.php" class="back-link">← Back to Admin Portal</a>
-        <h2>👕 Add New Merch Item</h2>
-        <p class="page-description">List a new apparel or gear item for sale.</p>
+        <a href="manage_warehouse.php" class="back-link">← Back to Warehouse</a>
+        <h2>📦 Add Warehouse Product</h2>
+        <p class="page-description">Stock a new product and its sizes. Once it's here, it becomes available to list in the shop.</p>
 
-        <form id="createMerchForm" enctype="multipart/form-data">
+        <form id="createProductForm">
             <div class="form-group">
-                <label for="title">Item Name:</label>
-                <input type="text" id="title" name="title" required placeholder="e.g. Cyber-Net Logo Tee">
+                <label for="name">Product Name:</label>
+                <input type="text" id="name" name="name" required placeholder="e.g. Cyber-Net Logo Tee">
             </div>
 
             <div class="form-row">
@@ -166,8 +181,13 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 </div>
                 <div class="form-group">
                     <label for="price">Price (€):</label>
-                    <input type="number" id="price" name="price" min="0" step="0.01" value="0" required>
+                    <input type="number" id="price" name="price" min="0" step="0.01" value="0">
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description (Optional):</label>
+                <textarea id="description" name="description" placeholder="Material, fit, details..."></textarea>
             </div>
 
             <div class="form-group">
@@ -183,16 +203,12 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             </div>
 
             <div class="form-group">
-                <label for="description">Description (Optional):</label>
-                <textarea id="description" name="description" placeholder="Material, fit, details..."></textarea>
+                <label for="images">Photos (up to 10):</label>
+                <input type="file" id="images" name="images" accept="image/*" multiple>
+                <p class="photo-hint" id="photoHint"></p>
             </div>
 
-            <div class="form-group">
-                <label for="image">Product Image:</label>
-                <input type="file" id="image" name="image" accept="image/*">
-            </div>
-
-            <button type="submit" class="btn-submit">Add to Merch Store</button>
+            <button type="submit" class="btn-submit">Add to Warehouse</button>
         </form>
 
         <div id="msg"></div>
@@ -217,11 +233,35 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             document.getElementById('sizeFields').insertAdjacentHTML('beforeend', buildSizeRow());
         });
 
-        document.getElementById('createMerchForm').addEventListener('submit', function(e) {
+        const MAX_PHOTOS = 10;
+        const imagesInput = document.getElementById('images');
+        const photoHint = document.getElementById('photoHint');
+
+        function updatePhotoHint() {
+            const count = imagesInput.files.length;
+            if (count > MAX_PHOTOS) {
+                photoHint.textContent = `You selected ${count} photos — only the first ${MAX_PHOTOS} will be used. Max ${MAX_PHOTOS}.`;
+                photoHint.classList.add('error');
+            } else {
+                photoHint.textContent = count ? `${count} photo${count !== 1 ? 's' : ''} selected (max ${MAX_PHOTOS}).` : `Max ${MAX_PHOTOS} photos.`;
+                photoHint.classList.remove('error');
+            }
+        }
+
+        imagesInput.addEventListener('change', updatePhotoHint);
+        updatePhotoHint();
+
+        document.getElementById('createProductForm').addEventListener('submit', function(e) {
             e.preventDefault();
 
-            const formData = new FormData(this);
             const msgDiv = document.getElementById('msg');
+            const name = document.getElementById('name').value.trim();
+
+            if (!name) {
+                msgDiv.style.color = '#ff3333';
+                msgDiv.textContent = 'Product name is required.';
+                return;
+            }
 
             const sizes = [];
             document.querySelectorAll('#sizeFields .size-entry').forEach(row => {
@@ -229,9 +269,19 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 const stock = row.querySelector('.sz-stock').value;
                 if (size) sizes.push({ size, stock: parseInt(stock, 10) || 0 });
             });
+
+            const formData = new FormData();
+            formData.append('name', name);
+            formData.append('category', document.getElementById('category').value.trim());
+            formData.append('price', document.getElementById('price').value);
+            formData.append('description', document.getElementById('description').value.trim());
             formData.append('sizes', JSON.stringify(sizes));
 
-            fetch('./backend/create_merch.php', {
+            Array.from(imagesInput.files).slice(0, MAX_PHOTOS).forEach(file => {
+                formData.append('images[]', file);
+            });
+
+            fetch('./backend/create_warehouse.php', {
                 method: 'POST',
                 body: formData
             })
@@ -242,6 +292,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                     msgDiv.textContent = data.message;
                     this.reset();
                     document.getElementById('sizeFields').innerHTML = buildSizeRow();
+                    updatePhotoHint();
                 } else {
                     msgDiv.style.color = '#ff3333';
                     msgDiv.textContent = data.message;
@@ -249,7 +300,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             })
             .catch(() => {
                 msgDiv.style.color = '#ff3333';
-                msgDiv.textContent = 'An error occurred while adding the item.';
+                msgDiv.textContent = 'An error occurred while adding the product.';
             });
         });
     </script>

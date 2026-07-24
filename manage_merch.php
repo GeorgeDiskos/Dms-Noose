@@ -27,12 +27,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         }
 
         .page-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 32px;
-            flex-wrap: wrap;
-            gap: 12px;
+            margin-bottom: 20px;
         }
 
         .page-header h2 {
@@ -43,26 +38,99 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             margin: 0;
         }
 
-        .btn-new {
+        .section-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 36px 0 18px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .section-heading h3 {
+            color: #16dbf8;
+            font-size: 1.1rem;
+            letter-spacing: 1.5px;
+            margin: 0;
+        }
+
+        .section-heading p {
+            color: #7d7d9c;
+            font-size: 12px;
+            margin: 0;
+        }
+
+        /* PRODUCT PICKER GRID (available in warehouse) */
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 14px;
+        }
+
+        .product-pick-card {
+            position: relative;
+            background: rgba(255,255,255,0.03);
+            border: 2px solid rgba(22,219,248,0.25);
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+        }
+
+        .product-pick-card:hover {
+            border-color: #16dbf8;
+            transform: translateY(-2px);
+            box-shadow: 0 0 16px rgba(22,219,248,0.15);
+        }
+
+        .product-pick-thumb {
+            width: 100%;
+            height: 110px;
+            object-fit: cover;
+            display: block;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .product-pick-body {
+            padding: 10px 12px;
+        }
+
+        .product-pick-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+            margin: 0 0 3px;
+        }
+
+        .product-pick-category {
+            font-size: 10px;
+            color: #c088f1;
+            letter-spacing: 1px;
+            margin: 0 0 6px;
+        }
+
+        .product-pick-stock {
+            font-size: 10px;
+            color: #7d7d9c;
+        }
+
+        .product-pick-add {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
             background: #16dbf8;
             color: #03001e;
-            border: none;
-            padding: 10px 22px;
-            font-weight: 700;
-            font-size: 14px;
-            letter-spacing: 1px;
-            border-radius: 5px;
-            cursor: pointer;
-            text-decoration: none;
-            transition: 0.2s;
+            font-size: 15px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        .btn-new:hover {
-            background: #0bb8d4;
-            box-shadow: 0 0 14px rgba(22,219,248,0.4);
-        }
-
-        /* MERCH CARDS */
+        /* MERCH CARDS (already listed) */
         .merch-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -150,6 +218,8 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             border-radius: 4px;
             cursor: pointer;
             transition: 0.2s;
+            text-decoration: none;
+            text-align: center;
         }
 
         .btn-edit:hover {
@@ -178,8 +248,13 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         .empty-state {
             text-align: center;
             color: #b7b7d5;
-            padding: 60px 0;
+            padding: 40px 0;
             grid-column: 1 / -1;
+        }
+
+        .empty-state a {
+            color: #16dbf8;
+            font-weight: bold;
         }
 
         /* MODAL */
@@ -197,176 +272,11 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             display: flex;
         }
 
-        .modal {
-            background: #0a0118;
-            border: 1px solid #16dbf8;
-            border-radius: 12px;
-            padding: 28px;
-            width: 100%;
-            max-width: 580px;
-            max-height: 85vh;
-            overflow-y: auto;
-            box-shadow: 0 0 40px rgba(22,219,248,0.2);
-            position: relative;
-        }
-
-        .modal h3 {
-            color: #16dbf8;
-            margin: 0 0 20px;
-            letter-spacing: 2px;
-        }
-
-        .modal-close {
-            position: absolute;
-            top: 16px; right: 20px;
-            background: none;
-            border: none;
-            color: #ff3333;
-            font-size: 22px;
-            cursor: pointer;
-            line-height: 1;
-        }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 14px;
-        }
-
-        .form-group {
-            margin-bottom: 14px;
-        }
-
-        .form-group label {
-            display: block;
-            color: #16dbf8;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            margin-bottom: 6px;
-        }
-
-        .form-group input[type="text"],
-        .form-group input[type="number"],
-        .form-group textarea {
-            width: 100%;
-            padding: 10px;
-            background: #0d0221;
-            border: 1px solid rgba(22,219,248,0.4);
-            color: #fff;
-            border-radius: 4px;
-            box-sizing: border-box;
-            font-size: 14px;
-            font-family: inherit;
-        }
-
-        .form-group textarea {
-            resize: vertical;
-            min-height: 70px;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus {
-            outline: none;
-            border-color: #16dbf8;
-        }
-
-        .form-group input[type="file"] {
-            color: #b7b7d5;
-            font-size: 13px;
-        }
-
-        .sizes-section label {
-            color: #c088f1;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            display: block;
-            margin-bottom: 10px;
-        }
-
-        .size-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr auto;
-            gap: 8px;
-            margin-bottom: 8px;
-            align-items: center;
-        }
-
-        .size-row input {
-            padding: 8px;
-            background: #0d0221;
-            border: 1px solid rgba(192,136,241,0.3);
-            color: #fff;
-            border-radius: 4px;
-            font-size: 13px;
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        .size-row input:focus {
-            outline: none;
-            border-color: #c088f1;
-        }
-
-        .btn-remove-size {
-            background: none;
-            border: 1px solid #ff3333;
-            color: #ff3333;
-            padding: 6px 10px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: 0.2s;
-        }
-
-        .btn-remove-size:hover {
-            background: #ff3333;
-            color: #fff;
-        }
-
-        .btn-add-size {
-            background: transparent;
-            border: 1px solid #c088f1;
-            color: #c088f1;
-            padding: 7px 14px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 13px;
-            margin-top: 4px;
-            transition: 0.2s;
-        }
-
-        .btn-add-size:hover {
-            background: #c088f1;
-            color: #03001e;
-        }
-
-        .btn-save {
-            width: 100%;
-            margin-top: 20px;
-            padding: 12px;
-            background: #16dbf8;
-            color: #03001e;
-            border: none;
-            font-weight: 700;
-            font-size: 15px;
-            border-radius: 4px;
-            cursor: pointer;
-            letter-spacing: 1px;
-            transition: 0.2s;
-        }
-
-        .btn-save:hover {
-            background: #0bb8d4;
-            box-shadow: 0 0 14px rgba(22,219,248,0.4);
-        }
-
-        #modalMsg {
-            margin-top: 12px;
+        #quickAddMsg {
             text-align: center;
             font-size: 13px;
             font-weight: 700;
+            margin: 4px 0 0;
         }
 
         /* CONFIRM DELETE MODAL */
@@ -431,66 +341,33 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <div class="page-container">
         <div class="page-header">
             <h2>👕 MANAGE MERCH</h2>
-            <a href="new_merch.php" class="btn-new">+ NEW ITEM</a>
+        </div>
+
+        <div class="section-heading">
+            <h3>📦 AVAILABLE IN WAREHOUSE</h3>
+            <p>Click a product to add it to the shop instantly</p>
+        </div>
+        <div id="availableGrid" class="product-grid">
+            <div class="empty-state">Loading...</div>
+        </div>
+        <div id="quickAddMsg"></div>
+
+        <div class="section-heading">
+            <h3>🛒 LISTED IN SHOP</h3>
         </div>
         <div id="merchGrid" class="merch-grid">
             <div class="empty-state">Loading...</div>
         </div>
     </div>
 
-    <!-- EDIT MODAL -->
-    <div class="modal-overlay" id="editModal">
-        <div class="modal">
-            <button class="modal-close" id="closeEditModal">&times;</button>
-            <h3>✏️ EDIT ITEM</h3>
-
-            <input type="hidden" id="editItemId">
-
-            <div class="form-group">
-                <label>ITEM NAME</label>
-                <input type="text" id="editTitle">
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label>CATEGORY</label>
-                    <input type="text" id="editCategory">
-                </div>
-                <div class="form-group">
-                    <label>PRICE (€)</label>
-                    <input type="number" id="editPrice" min="0" step="0.01">
-                </div>
-            </div>
-
-            <div class="sizes-section">
-                <label>SIZES &amp; STOCK</label>
-                <div id="editSizeList"></div>
-                <button type="button" class="btn-add-size" id="addEditSize">+ Add Size</button>
-            </div>
-
-            <div class="form-group">
-                <label>DESCRIPTION</label>
-                <textarea id="editDescription"></textarea>
-            </div>
-
-            <div class="form-group">
-                <label>PRODUCT IMAGE (αφήστε κενό για να κρατήσετε την υπάρχουσα)</label>
-                <input type="file" id="editImage" accept="image/*">
-            </div>
-
-            <button class="btn-save" id="saveEditBtn">SAVE CHANGES</button>
-            <div id="modalMsg"></div>
-        </div>
-    </div>
-
-    <!-- DELETE CONFIRM MODAL -->
+    <!-- UNLIST CONFIRM MODAL -->
     <div class="modal-overlay" id="deleteModal">
         <div class="confirm-modal">
-            <h3>⚠ DELETE ITEM</h3>
-            <p id="deleteModalText">Are you sure you want to delete this item? This action cannot be undone.</p>
+            <h3>↩ UNLIST ITEM</h3>
+            <p id="deleteModalText">Remove this item from the shop? It'll go back to "Available in Warehouse" — stock, sizes and photos stay untouched in the warehouse.</p>
             <div class="confirm-actions">
                 <button class="btn-cancel" id="cancelDelete">Cancel</button>
-                <button class="btn-confirm-delete" id="confirmDelete">DELETE</button>
+                <button class="btn-confirm-delete" id="confirmDelete">UNLIST</button>
             </div>
         </div>
     </div>
@@ -498,150 +375,143 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <script src="scripts/home.js?v=10"></script>
     <script>
         let items = [];
+        let warehouseProducts = [];
         let deleteTargetId = null;
 
-        // ── LOAD MERCH ──────────────────────────────────────────────
-        async function loadMerch() {
-            const grid = document.getElementById('merchGrid');
+        // ── LOAD BOTH GRIDS ─────────────────────────────────────────
+        async function loadAll() {
+            let warehouseData = { products: [] };
+            let merchData = { items: [] };
+
             try {
-                const res = await fetch('./backend/get_merch.php', { cache: 'no-store' });
-                const data = await res.json();
-                items = data.items || [];
-
-                if (!items.length) {
-                    grid.innerHTML = '<div class="empty-state">No merch yet. Add one!</div>';
-                    return;
-                }
-
-                grid.innerHTML = items.map(item => {
-                    const cover = item.image && item.image !== 'default_cover.jpg'
-                        ? `uploads/covers/${esc(item.image)}`
-                        : 'assets/images/default_cover.jpg';
-                    const sizeSummary = (item.sizes || []).map(s => `${s.size}:${s.stock}`).join(' ');
-                    const meta = [item.category, sizeSummary].filter(Boolean).map(esc).join(' • ');
-                    return `
-                        <div class="merch-card">
-                            <div class="cover-wrapper">
-                                <img class="merch-cover" src="${cover}" alt="${esc(item.title)}"
-                                     onerror="this.src='assets/images/default_cover.jpg'">
-                                <div class="cover-overlay"></div>
-                                <div class="price-tag">€${Number(item.price).toFixed(2)}</div>
-                            </div>
-                            <div class="card-body">
-                                <h3 class="card-title">${esc(item.title)}</h3>
-                                <p class="card-meta">${meta || '—'}</p>
-                                <div class="card-actions">
-                                    <button class="btn-edit" onclick="openEdit(${item.id})">✏ Edit</button>
-                                    <button class="btn-delete" onclick="openDelete(${item.id}, '${esc(item.title)}')">✕ Delete</button>
-                                </div>
-                            </div>
-                        </div>`;
-                }).join('');
+                const [warehouseRes, merchRes] = await Promise.all([
+                    fetch('./backend/get_warehouse.php', { cache: 'no-store' }),
+                    fetch('./backend/get_merch.php', { cache: 'no-store' })
+                ]);
+                warehouseData = await warehouseRes.json();
+                merchData = await merchRes.json();
             } catch (e) {
-                grid.innerHTML = '<div class="empty-state">Error loading merch.</div>';
-            }
-        }
-
-        // ── EDIT MODAL ──────────────────────────────────────────────
-        function openEdit(itemId) {
-            const item = items.find(i => i.id === itemId);
-            if (!item) return;
-
-            document.getElementById('editItemId').value = itemId;
-            document.getElementById('editTitle').value = item.title;
-            document.getElementById('editCategory').value = item.category || '';
-            document.getElementById('editPrice').value = item.price;
-            document.getElementById('editDescription').value = item.description || '';
-            document.getElementById('editImage').value = '';
-            document.getElementById('modalMsg').textContent = '';
-
-            const sizeList = document.getElementById('editSizeList');
-            const sizes = item.sizes && item.sizes.length ? item.sizes : [{ size: '', stock: 0 }];
-            sizeList.innerHTML = sizes.map(s => buildSizeRow(s.size, s.stock)).join('');
-
-            document.getElementById('editModal').classList.add('active');
-        }
-
-        function buildSizeRow(size = '', stock = 0) {
-            return `
-                <div class="size-row">
-                    <input type="text" placeholder="Size (e.g. M)" value="${esc(size)}" class="sz-size">
-                    <input type="number" placeholder="Stock" min="0" value="${Number(stock) || 0}" class="sz-stock">
-                    <button type="button" class="btn-remove-size" onclick="removeSizeRow(this)">✕</button>
-                </div>`;
-        }
-
-        function removeSizeRow(btn) {
-            btn.closest('.size-row').remove();
-        }
-
-        document.getElementById('addEditSize').addEventListener('click', () => {
-            document.getElementById('editSizeList').insertAdjacentHTML('beforeend', buildSizeRow());
-        });
-
-        document.getElementById('closeEditModal').addEventListener('click', () => {
-            document.getElementById('editModal').classList.remove('active');
-        });
-
-        // ── SAVE EDIT ───────────────────────────────────────────────
-        document.getElementById('saveEditBtn').addEventListener('click', async () => {
-            const msgDiv = document.getElementById('modalMsg');
-            const itemId = document.getElementById('editItemId').value;
-            const title = document.getElementById('editTitle').value.trim();
-            const price = document.getElementById('editPrice').value;
-
-            if (!title) {
-                msgDiv.style.color = '#ff3333';
-                msgDiv.textContent = 'Title is required.';
+                document.getElementById('availableGrid').innerHTML = '<div class="empty-state">Error loading warehouse products.</div>';
+                document.getElementById('merchGrid').innerHTML = '<div class="empty-state">Error loading merch.</div>';
                 return;
             }
 
-            const formData = new FormData();
-            formData.append('item_id', itemId);
-            formData.append('title', title);
-            formData.append('category', document.getElementById('editCategory').value.trim());
-            formData.append('price', price);
-            formData.append('description', document.getElementById('editDescription').value.trim());
+            items = merchData.items || [];
+            const listedIds = new Set(items.map(i => i.product_id));
+            warehouseProducts = (warehouseData.products || []).filter(p => !listedIds.has(p.id));
 
-            const sizes = [];
-            document.querySelectorAll('#editSizeList .size-row').forEach(row => {
-                const size = row.querySelector('.sz-size').value.trim();
-                const stock = row.querySelector('.sz-stock').value;
-                if (size) sizes.push({ size, stock: parseInt(stock, 10) || 0 });
-            });
-            formData.append('sizes', JSON.stringify(sizes));
+            renderAvailable();
+            renderListed();
+        }
 
-            const imageFile = document.getElementById('editImage').files[0];
-            if (imageFile) formData.append('image', imageFile);
+        // ── AVAILABLE (WAREHOUSE) GRID ──────────────────────────────
+        function renderAvailable() {
+            const grid = document.getElementById('availableGrid');
 
+            if (!warehouseProducts.length) {
+                grid.innerHTML = '<div class="empty-state">Nothing available — every warehouse product is already listed. <a href="new_warehouse.php">Add a new product</a>.</div>';
+                return;
+            }
+
+            grid.innerHTML = warehouseProducts.map(p => {
+                const images = p.images || [];
+                const thumb = images.length
+                    ? `uploads/covers/${esc(images[0].image)}`
+                    : 'assets/images/default_cover.jpg';
+                const stockText = (p.sizes || []).length
+                    ? p.sizes.map(s => `${s.size}:${s.stock}`).join(' ')
+                    : 'No sizes yet';
+                return `
+                    <div class="product-pick-card" onclick="quickAdd(${p.id})">
+                        <div class="product-pick-add">+</div>
+                        <img class="product-pick-thumb" src="${thumb}" alt="${esc(p.name)}"
+                             onerror="this.src='assets/images/default_cover.jpg'">
+                        <div class="product-pick-body">
+                            <p class="product-pick-name">${esc(p.name)}</p>
+                            <p class="product-pick-category">${esc(p.category || 'Uncategorized')} &nbsp;•&nbsp; €${Number(p.price || 0).toFixed(2)}</p>
+                            <p class="product-pick-stock">${esc(stockText)}</p>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // ── QUICK ADD (one click, no form) ──────────────────────────
+        // Lists the product as-is with price 0 and its first warehouse photo
+        // (if any) — adjust price/description/image afterwards via "Edit"
+        // in the "Listed in Shop" section below. Product details themselves
+        // (name/category/sizes/photos) stay warehouse-only.
+        async function quickAdd(productId) {
+            const product = warehouseProducts.find(p => p.id === productId);
+            if (!product) return;
+
+            const msgDiv = document.getElementById('quickAddMsg');
             msgDiv.style.color = '#16dbf8';
-            msgDiv.textContent = 'Saving...';
+            msgDiv.textContent = `Adding "${product.name}"...`;
+
+            const formData = new FormData();
+            formData.append('product_id', productId);
+            formData.append('price', product.price || 0);
+            formData.append('description', '');
+            const firstImage = (product.images || [])[0];
+            if (firstImage) formData.append('image_filename', firstImage.image);
 
             try {
-                const res = await fetch('./backend/update_merch.php', { method: 'POST', body: formData });
+                const res = await fetch('./backend/create_merch.php', { method: 'POST', body: formData });
                 const data = await res.json();
                 if (data.success) {
                     msgDiv.style.color = '#00ff66';
-                    msgDiv.textContent = 'Saved successfully!';
-                    setTimeout(() => {
-                        document.getElementById('editModal').classList.remove('active');
-                        loadMerch();
-                    }, 900);
+                    msgDiv.textContent = `"${product.name}" added to the shop.`;
+                    loadAll();
                 } else {
                     msgDiv.style.color = '#ff3333';
-                    msgDiv.textContent = data.message || 'Error saving.';
+                    msgDiv.textContent = data.message || 'Error adding item.';
                 }
             } catch (e) {
                 msgDiv.style.color = '#ff3333';
                 msgDiv.textContent = 'Connection error.';
             }
-        });
+        }
 
-        // ── DELETE MODAL ────────────────────────────────────────────
+        // ── LISTED (SHOP) GRID ──────────────────────────────────────
+        function renderListed() {
+            const grid = document.getElementById('merchGrid');
+
+            if (!items.length) {
+                grid.innerHTML = '<div class="empty-state">No merch listed yet. Pick something from the warehouse above.</div>';
+                return;
+            }
+
+            grid.innerHTML = items.map(item => {
+                const cover = item.image && item.image !== 'default_cover.jpg'
+                    ? `uploads/covers/${esc(item.image)}`
+                    : 'assets/images/default_cover.jpg';
+                const sizeSummary = (item.sizes || []).map(s => `${s.size}:${s.stock}`).join(' ');
+                const meta = [item.category, sizeSummary].filter(Boolean).map(esc).join(' • ');
+                return `
+                    <div class="merch-card">
+                        <div class="cover-wrapper">
+                            <img class="merch-cover" src="${cover}" alt="${esc(item.title)}"
+                                 onerror="this.src='assets/images/default_cover.jpg'">
+                            <div class="cover-overlay"></div>
+                            <div class="price-tag">€${Number(item.price).toFixed(2)}</div>
+                        </div>
+                        <div class="card-body">
+                            <h3 class="card-title">${esc(item.title)}</h3>
+                            <p class="card-meta">${meta || '—'}</p>
+                            <div class="card-actions">
+                                <a href="manage_warehouse.php?edit=${item.product_id}" class="btn-edit">✏ Edit</a>
+                                <button class="btn-delete" onclick="openDelete(${item.id}, '${esc(item.title)}')">↩ Unlist</button>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // ── UNLIST MODAL ────────────────────────────────────────────
         function openDelete(itemId, title) {
             deleteTargetId = itemId;
             document.getElementById('deleteModalText').textContent =
-                `Delete "${title}"? This action cannot be undone.`;
+                `Remove "${title}" from the shop? It'll go back to "Available in Warehouse" — stock, sizes and photos stay untouched in the warehouse.`;
             document.getElementById('deleteModal').classList.add('active');
         }
 
@@ -661,7 +531,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 const data = await res.json();
                 document.getElementById('deleteModal').classList.remove('active');
                 deleteTargetId = null;
-                if (data.success) loadMerch();
+                if (data.success) loadAll();
                 else alert('Error: ' + data.message);
             } catch (e) {
                 alert('Connection error.');
@@ -669,9 +539,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         });
 
         // Close modals on overlay click
-        document.getElementById('editModal').addEventListener('click', function(e) {
-            if (e.target === this) this.classList.remove('active');
-        });
         document.getElementById('deleteModal').addEventListener('click', function(e) {
             if (e.target === this) this.classList.remove('active');
         });
@@ -682,7 +549,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
-        loadMerch();
+        loadAll();
     </script>
 </body>
 </html>

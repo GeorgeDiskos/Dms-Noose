@@ -101,9 +101,14 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 <p>Add, edit or remove beats sold in the shop.</p>
             </a>
 
+            <a href="manage_warehouse.php" class="portal-card">
+                <h3>📦 Warehouse Stock</h3>
+                <p>Track products and stock levels before listing them for sale.</p>
+            </a>
+
             <a href="manage_merch.php" class="portal-card">
                 <h3>👕 Manage Merch</h3>
-                <p>Add, edit or remove apparel and gear sold in the shop.</p>
+                <p>List warehouse products in the shop, edit price/description.</p>
             </a>
 
             <a href="index.html" class="portal-card">
