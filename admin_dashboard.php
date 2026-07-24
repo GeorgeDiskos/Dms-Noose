@@ -13,12 +13,11 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Admin Portal</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=3">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=5">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
             color: #fff;
-            font-family: Arial, sans-serif;
         }
 
         .admin-container {
@@ -109,6 +108,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         </div>
     </div>
 
-    <script src="scripts/home.js?v=3"></script>
+    <script src="scripts/home.js?v=5"></script>
 </body>
 </html>

@@ -41,12 +41,20 @@ document.addEventListener('DOMContentLoaded', function() {
             cover: beat.cover_image || beat.cover || ''
         });
         saveCart(cart);
-
-        if (!window.CyberAuth.loggedIn && sessionStorage.getItem('cyberGuestPromptShown') !== '1') {
-            openAuthGate();
-        }
-
         return true;
+    }
+
+    // Entry point for "Add to Cart" buttons. Logged-in users get added
+    // straight away; guests must resolve the auth gate first (sign in,
+    // register, or explicitly continue as guest) before the item lands
+    // in the cart.
+    function requestAddToCart(beat) {
+        if (window.CyberAuth.loggedIn) {
+            addToCart(beat);
+            return;
+        }
+        setPendingBeat(beat);
+        openAuthGate();
     }
 
     function removeFromCart(id) {
@@ -129,10 +137,39 @@ document.addEventListener('DOMContentLoaded', function() {
         renderCart();
     }
 
-    window.CyberCart = { getCart, addToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
+    window.CyberCart = { getCart, addToCart, requestAddToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
 
     // ── AUTH GATE (asks guests to sign in / register / continue as guest) ──
     window.CyberAuth = { loggedIn: false, username: '', role: 'user' };
+
+    const PENDING_BEAT_KEY = 'cyberPendingBeat';
+
+    function setPendingBeat(beat) {
+        sessionStorage.setItem(PENDING_BEAT_KEY, JSON.stringify(beat));
+    }
+
+    function getPendingBeat() {
+        try {
+            return JSON.parse(sessionStorage.getItem(PENDING_BEAT_KEY));
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function clearPendingBeat() {
+        sessionStorage.removeItem(PENDING_BEAT_KEY);
+    }
+
+    // If the user just logged in (any account — new or existing) and there
+    // was a beat waiting on an add-to-cart attempt, finish the job now.
+    function resolvePendingBeatIfLoggedIn() {
+        if (!window.CyberAuth.loggedIn) return;
+        const pending = getPendingBeat();
+        if (pending) {
+            addToCart(pending);
+            clearPendingBeat();
+        }
+    }
 
     function openAuthGate() {
         const overlay = document.getElementById('authGateOverlay');
@@ -141,12 +178,29 @@ document.addEventListener('DOMContentLoaded', function() {
         if (modal) modal.classList.add('active');
     }
 
-    function closeAuthGate() {
+    function hideAuthGate() {
         const overlay = document.getElementById('authGateOverlay');
         const modal = document.getElementById('authGateModal');
         if (overlay) overlay.classList.remove('active');
         if (modal) modal.classList.remove('active');
-        sessionStorage.setItem('cyberGuestPromptShown', '1');
+    }
+
+    // Guest chose to continue without an account: add the beat that was
+    // waiting and close the modal.
+    function confirmGuestCheckout() {
+        const pending = getPendingBeat();
+        if (pending) {
+            addToCart(pending);
+            clearPendingBeat();
+        }
+        hideAuthGate();
+    }
+
+    // Closed without choosing anything: drop the pending beat so the exact
+    // same gate shows again next time "Add to Cart" is clicked.
+    function dismissAuthGate() {
+        clearPendingBeat();
+        hideAuthGate();
     }
 
     function initAuthGate() {
@@ -154,9 +208,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const closeBtn = document.getElementById('authGateClose');
         const guestBtn = document.getElementById('authGateGuestBtn');
 
-        if (overlay) overlay.addEventListener('click', closeAuthGate);
-        if (closeBtn) closeBtn.addEventListener('click', closeAuthGate);
-        if (guestBtn) guestBtn.addEventListener('click', closeAuthGate);
+        if (overlay) overlay.addEventListener('click', dismissAuthGate);
+        if (closeBtn) closeBtn.addEventListener('click', dismissAuthGate);
+        if (guestBtn) guestBtn.addEventListener('click', confirmGuestCheckout);
     }
 
     // Συνάρτηση για τα Dropdowns (Βασισμένη στη λογική του βίντεο)
@@ -195,6 +249,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Σημειώνει ως "active" το nav-link που αντιστοιχεί στην τρέχουσα σελίδα
+    function initActiveNavLink() {
+        const navLinks = navbarContainer.querySelectorAll('.nav-link');
+        if (!navLinks.length) return;
+
+        let currentPage = window.location.pathname.split('/').pop();
+        if (currentPage === '') currentPage = 'index.html';
+
+        navLinks.forEach(link => {
+            const linkPage = (link.getAttribute('href') || '').split('/').pop();
+            link.classList.toggle('active', linkPage === currentPage);
+        });
+    }
+
     function renderAuthSection(loggedIn, username = '', role = 'user') {
         const authSection = document.getElementById('authSection');
         if (!authSection) {
@@ -222,6 +290,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 adminLink.remove();
             }
         }
+
+        initActiveNavLink();
 
         if (loggedIn) {
             const prefix = (role === 'admin') ? '[ADMIN] ' : '👤 ';
@@ -266,6 +336,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 initDropdowns();
                 initCart();
                 initAuthGate();
+                initActiveNavLink();
             });
     }
 
@@ -289,6 +360,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         data.username || '',
                         data.role || 'user'
                     );
+                    resolvePendingBeatIfLoggedIn();
                 });
         })
         .catch(err => {

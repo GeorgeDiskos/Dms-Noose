@@ -7,12 +7,11 @@ session_start();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Music Library</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=3">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=5">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
             color: #fff;
-            font-family: Arial, sans-serif;
             min-height: 100vh;
         }
 
@@ -264,7 +263,7 @@ session_start();
         <div id="libraryContent" class="playlist-grid"></div>
     </div>
 
-    <script src="scripts/home.js?v=3"></script>
+    <script src="scripts/home.js?v=5"></script>
     <script>
         async function loadLibrary() {
             const container = document.getElementById('libraryContent');
