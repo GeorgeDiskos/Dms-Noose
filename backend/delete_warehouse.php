@@ -22,9 +22,32 @@ if (!$productId) {
 }
 
 try {
-    // Cascades to warehouse_stock AND any shop listing (merch) built on this product
+    $imgStmt = $conn->prepare("SELECT image FROM warehouse_product_images WHERE product_id = :id");
+    $imgStmt->execute([':id' => $productId]);
+    $images = $imgStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $merchExists = $conn->query("SHOW TABLES LIKE 'merch'")->fetch();
+    $merchImage = null;
+    if ($merchExists) {
+        $merchStmt = $conn->prepare("SELECT image FROM merch WHERE product_id = :id");
+        $merchStmt->execute([':id' => $productId]);
+        $merchImage = $merchStmt->fetchColumn();
+    }
+
+    // Cascades to warehouse_stock, warehouse_product_images AND any shop listing (merch) built on this product
     $stmt = $conn->prepare("DELETE FROM warehouse_products WHERE id = :id");
     $stmt->execute([':id' => $productId]);
+
+    $coverDir = dirname(__DIR__) . '/uploads/covers/';
+    $filesToDelete = $images;
+    if ($merchImage && $merchImage !== 'default_cover.jpg') {
+        $filesToDelete[] = $merchImage;
+    }
+    foreach (array_unique($filesToDelete) as $image) {
+        if (empty($image) || $image === 'default_cover.jpg') continue;
+        $path = $coverDir . $image;
+        if (is_file($path)) unlink($path);
+    }
 
     echo json_encode(["success" => true]);
 } catch (PDOException $e) {
