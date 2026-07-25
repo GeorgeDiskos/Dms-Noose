@@ -22,7 +22,7 @@ if (!$beatId) {
 }
 
 try {
-    $fetchStmt = $conn->prepare("SELECT cover_image, audio_file FROM beats WHERE id = :id");
+    $fetchStmt = $conn->prepare("SELECT cover_image, audio_file, preview_file FROM beats WHERE id = :id");
     $fetchStmt->execute([':id' => $beatId]);
     $beat = $fetchStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -36,6 +36,10 @@ try {
         }
         if (!empty($beat['audio_file'])) {
             $path = dirname(__DIR__) . '/uploads/tracks/' . $beat['audio_file'];
+            if (is_file($path)) unlink($path);
+        }
+        if (!empty($beat['preview_file']) && $beat['preview_file'] !== ($beat['audio_file'] ?? null)) {
+            $path = dirname(__DIR__) . '/uploads/tracks/' . $beat['preview_file'];
             if (is_file($path)) unlink($path);
         }
     }

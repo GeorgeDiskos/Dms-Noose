@@ -13,9 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$MUSIC_KEYS = ['C Major','C Minor','C# Major','C# Minor','D Major','D Minor','D# Major','D# Minor',
-    'E Major','E Minor','F Major','F Minor','F# Major','F# Minor','G Major','G Minor',
-    'G# Major','G# Minor','A Major','A Minor','A# Major','A# Minor','B Major','B Minor'];
+$MUSIC_KEYS = ['C Major','C Minor','C# Major','C# Minor','Db Major','Db Minor','D Major','D Minor',
+    'D# Major','D# Minor','Eb Major','Eb Minor','E Major','E Minor','F Major','F Minor',
+    'F# Major','F# Minor','Gb Major','Gb Minor','G Major','G Minor','G# Major','G# Minor',
+    'Ab Major','Ab Minor','A Major','A Minor','A# Major','A# Minor','Bb Major','Bb Minor',
+    'B Major','B Minor'];
 
 $beatId    = (int)($_POST['beat_id'] ?? 0);
 $title     = trim($_POST['title'] ?? '');
@@ -70,6 +72,19 @@ try {
             if (is_uploaded_file($_FILES['audio']['tmp_name']) && move_uploaded_file($_FILES['audio']['tmp_name'], $dir . $newName)) {
                 $sql .= ", audio_file=:audio_file";
                 $params[':audio_file'] = $newName;
+            }
+        }
+    }
+
+    if (isset($_FILES['preview']) && $_FILES['preview']['error'] === UPLOAD_ERR_OK) {
+        $ext = strtolower(pathinfo($_FILES['preview']['name'], PATHINFO_EXTENSION));
+        if (in_array($ext, ['mp3', 'wav', 'm4a', 'ogg', 'aac'], true)) {
+            $newName = md5(time() . $_FILES['preview']['name'] . microtime(true)) . '.' . $ext;
+            $dir = dirname(__DIR__) . '/uploads/tracks/';
+            if (!is_dir($dir)) mkdir($dir, 0755, true);
+            if (is_uploaded_file($_FILES['preview']['tmp_name']) && move_uploaded_file($_FILES['preview']['tmp_name'], $dir . $newName)) {
+                $sql .= ", preview_file=:preview_file";
+                $params[':preview_file'] = $newName;
             }
         }
     }

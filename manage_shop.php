@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 $role = strtolower($_SESSION['role'] ?? 'user');
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !== 'admin') {
     header("Location: index.html");
@@ -415,24 +418,34 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                     <option value="C Minor">C Minor</option>
                     <option value="C# Major">C# Major</option>
                     <option value="C# Minor">C# Minor</option>
+                    <option value="Db Major">Db Major</option>
+                    <option value="Db Minor">Db Minor</option>
                     <option value="D Major">D Major</option>
                     <option value="D Minor">D Minor</option>
                     <option value="D# Major">D# Major</option>
                     <option value="D# Minor">D# Minor</option>
+                    <option value="Eb Major">Eb Major</option>
+                    <option value="Eb Minor">Eb Minor</option>
                     <option value="E Major">E Major</option>
                     <option value="E Minor">E Minor</option>
                     <option value="F Major">F Major</option>
                     <option value="F Minor">F Minor</option>
                     <option value="F# Major">F# Major</option>
                     <option value="F# Minor">F# Minor</option>
+                    <option value="Gb Major">Gb Major</option>
+                    <option value="Gb Minor">Gb Minor</option>
                     <option value="G Major">G Major</option>
                     <option value="G Minor">G Minor</option>
                     <option value="G# Major">G# Major</option>
                     <option value="G# Minor">G# Minor</option>
+                    <option value="Ab Major">Ab Major</option>
+                    <option value="Ab Minor">Ab Minor</option>
                     <option value="A Major">A Major</option>
                     <option value="A Minor">A Minor</option>
                     <option value="A# Major">A# Major</option>
                     <option value="A# Minor">A# Minor</option>
+                    <option value="Bb Major">Bb Major</option>
+                    <option value="Bb Minor">Bb Minor</option>
                     <option value="B Major">B Major</option>
                     <option value="B Minor">B Minor</option>
                 </select>
@@ -444,7 +457,13 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             </div>
 
             <div class="form-group">
-                <label>BEAT AUDIO FILE (αφήστε κενό για να κρατήσετε το υπάρχον)</label>
+                <label>PREVIEW FILE (αφήστε κενό για να κρατήσετε το υπάρχον)</label>
+                <input type="file" id="editPreview" accept="audio/*">
+                <div class="current-audio" id="editCurrentPreview"></div>
+            </div>
+
+            <div class="form-group">
+                <label>FULL BEAT FILE (αφήστε κενό για να κρατήσετε το υπάρχον)</label>
                 <input type="file" id="editAudio" accept="audio/*">
                 <div class="current-audio" id="editCurrentAudio"></div>
             </div>
@@ -526,7 +545,10 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             document.getElementById('editBpm').value = beat.bpm || '';
             document.getElementById('editKey').value = beat.music_key || '';
             document.getElementById('editCover').value = '';
+            document.getElementById('editPreview').value = '';
             document.getElementById('editAudio').value = '';
+            document.getElementById('editCurrentPreview').textContent = beat.preview_file
+                ? `🎧 Current file: ${beat.preview_file}` : 'No preview file uploaded yet.';
             document.getElementById('editCurrentAudio').textContent = beat.audio_file
                 ? `🎧 Current file: ${beat.audio_file}` : 'No audio file uploaded yet.';
             document.getElementById('modalMsg').textContent = '';
@@ -562,6 +584,9 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
 
             const coverFile = document.getElementById('editCover').files[0];
             if (coverFile) formData.append('cover', coverFile);
+
+            const previewFile = document.getElementById('editPreview').files[0];
+            if (previewFile) formData.append('preview', previewFile);
 
             const audioFile = document.getElementById('editAudio').files[0];
             if (audioFile) formData.append('audio', audioFile);

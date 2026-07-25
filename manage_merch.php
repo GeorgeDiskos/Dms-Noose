@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 $role = strtolower($_SESSION['role'] ?? 'user');
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !== 'admin') {
     header("Location: index.html");
@@ -83,6 +86,17 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             box-shadow: 0 0 16px rgba(22,219,248,0.15);
         }
 
+        .product-pick-card.out-of-stock,
+        .merch-card.out-of-stock {
+            border-color: #ff3333;
+            box-shadow: 0 0 14px rgba(255,51,51,0.25);
+        }
+
+        .product-pick-card.out-of-stock:hover {
+            border-color: #ff3333;
+            box-shadow: 0 0 20px rgba(255,51,51,0.4);
+        }
+
         .product-pick-thumb {
             width: 100%;
             height: 110px;
@@ -148,6 +162,11 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         .merch-card:hover {
             border-color: #16dbf8;
             box-shadow: 0 0 20px rgba(22,219,248,0.15);
+        }
+
+        .merch-card.out-of-stock:hover {
+            border-color: #ff3333;
+            box-shadow: 0 0 20px rgba(255,51,51,0.4);
         }
 
         .cover-wrapper {
@@ -418,11 +437,13 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 const thumb = images.length
                     ? `uploads/covers/${esc(images[0].image)}`
                     : 'assets/images/default_cover.jpg';
-                const stockText = (p.sizes || []).length
-                    ? p.sizes.map(s => `${s.size}:${s.stock}`).join(' ')
+                const sizes = p.sizes || [];
+                const stockText = sizes.length
+                    ? sizes.map(s => `${s.size}:${s.stock}`).join(' ')
                     : 'No sizes yet';
+                const soldOut = sizes.length > 0 && !sizes.some(s => Number(s.stock) > 0);
                 return `
-                    <div class="product-pick-card" onclick="quickAdd(${p.id})">
+                    <div class="product-pick-card${soldOut ? ' out-of-stock' : ''}" onclick="quickAdd(${p.id})">
                         <div class="product-pick-add">+</div>
                         <img class="product-pick-thumb" src="${thumb}" alt="${esc(p.name)}"
                              onerror="this.src='assets/images/default_cover.jpg'">
@@ -485,10 +506,12 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 const cover = item.image && item.image !== 'default_cover.jpg'
                     ? `uploads/covers/${esc(item.image)}`
                     : 'assets/images/default_cover.jpg';
-                const sizeSummary = (item.sizes || []).map(s => `${s.size}:${s.stock}`).join(' ');
+                const sizes = item.sizes || [];
+                const sizeSummary = sizes.map(s => `${s.size}:${s.stock}`).join(' ');
                 const meta = [item.category, sizeSummary].filter(Boolean).map(esc).join(' • ');
+                const soldOut = sizes.length > 0 && !sizes.some(s => Number(s.stock) > 0);
                 return `
-                    <div class="merch-card">
+                    <div class="merch-card${soldOut ? ' out-of-stock' : ''}">
                         <div class="cover-wrapper">
                             <img class="merch-cover" src="${cover}" alt="${esc(item.title)}"
                                  onerror="this.src='assets/images/default_cover.jpg'">

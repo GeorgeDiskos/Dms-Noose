@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -50,6 +53,11 @@ session_start();
             overflow: hidden;
             border: 1px solid rgba(22,219,248,0.3);
             background: rgba(255,255,255,0.03);
+        }
+
+        .gallery-main.out-of-stock {
+            border: 2px solid #ff3333;
+            box-shadow: 0 0 20px rgba(255,51,51,0.35);
         }
 
         .gallery-main img {
@@ -284,7 +292,7 @@ session_start();
                 ? `<div class="field-group">
                     <label>SIZE</label>
                     <select class="size-select" id="sizeSelect" ${soldOut ? 'disabled' : ''}>
-                        ${inStockSizes.map(s => `<option value="${escapeHtml(s.size)}">${escapeHtml(s.size)} (${s.stock} left)</option>`).join('')}
+                        ${inStockSizes.map(s => `<option value="${escapeHtml(s.size)}">${escapeHtml(s.size)}</option>`).join('')}
                     </select>
                    </div>`
                 : '';
@@ -292,7 +300,7 @@ session_start();
             container.innerHTML = `
                 <div class="item-layout">
                     <div class="gallery">
-                        <div class="gallery-main">
+                        <div class="gallery-main${soldOut ? ' out-of-stock' : ''}">
                             <img id="galleryMain" src="${images[0]}" alt="${escapeHtml(item.title)}" onerror="this.src='assets/images/default_cover.jpg'">
                             ${soldOut ? '<div class="sold-out-badge">SOLD OUT</div>' : ''}
                         </div>
@@ -339,6 +347,10 @@ session_start();
             return size ? `merch-${item.id}-${size}` : `merch-${item.id}`;
         }
 
+        // Stock isn't reserved by carts — it only ever changes in the
+        // Warehouse, and (eventually) when a payment actually completes.
+        // This always reflects the real warehouse number, regardless of
+        // what's sitting in anyone's cart right now.
         function remainingStock(item) {
             const sizes = item.sizes || [];
             if (!sizes.length) return null; // unlimited — no stock tracking for size-less items
@@ -346,14 +358,7 @@ session_start();
             const sizeSelect = document.getElementById('sizeSelect');
             const size = sizeSelect ? sizeSelect.value : '';
             const sizeRow = sizes.find(s => s.size === size);
-            const stock = sizeRow ? Number(sizeRow.stock) : 0;
-
-            const cart = window.CyberCart.getCart();
-            const cartId = currentCartId(item);
-            const inCart = cart.find(c => c.id === cartId);
-            const alreadyInCart = inCart ? (inCart.qty || 1) : 0;
-
-            return Math.max(0, stock - alreadyInCart);
+            return sizeRow ? Number(sizeRow.stock) : 0;
         }
 
         function updateStockHint(item) {
@@ -370,7 +375,7 @@ session_start();
 
             qtyInput.max = remaining;
             if (remaining <= 0) {
-                hint.textContent = 'No more stock available for this size (or it\'s all already in your cart).';
+                hint.textContent = 'No stock available for this size.';
                 hint.classList.add('error');
             } else {
                 hint.textContent = `${remaining} left in stock.`;
@@ -410,7 +415,7 @@ session_start();
                     msgDiv.style.color = '#ff3333';
                     msgDiv.textContent = remaining > 0
                         ? `Only ${remaining} left in stock for this size.`
-                        : `This size is out of stock (or already fully in your cart).`;
+                        : `This size is out of stock.`;
                     return;
                 }
 
@@ -444,6 +449,15 @@ session_start();
         }
 
         loadItem();
+    </script>
+
+    <div id="site-footer"></div>
+    <script>
+        fetch('./includes/footer.html', { cache: 'no-store' })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('site-footer').innerHTML = html;
+            });
     </script>
 </body>
 </html>

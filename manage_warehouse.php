@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 $role = strtolower($_SESSION['role'] ?? 'user');
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !== 'admin') {
     header("Location: index.html");
@@ -85,6 +88,16 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         .product-row:hover {
             border-color: #16dbf8;
             box-shadow: 0 0 16px rgba(22,219,248,0.12);
+        }
+
+        .product-row.out-of-stock {
+            border-color: #ff3333;
+            box-shadow: 0 0 12px rgba(255,51,51,0.2);
+        }
+
+        .product-row.out-of-stock:hover {
+            border-color: #ff3333;
+            box-shadow: 0 0 18px rgba(255,51,51,0.4);
         }
 
         .product-thumb {
@@ -583,15 +596,17 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 }
 
                 list.innerHTML = products.map(product => {
-                    const pills = (product.sizes || []).length
-                        ? product.sizes.map(s => `<span class="size-pill ${Number(s.stock) === 0 ? 'out' : ''}">${esc(s.size)}: ${s.stock}</span>`).join('')
+                    const sizes = product.sizes || [];
+                    const pills = sizes.length
+                        ? sizes.map(s => `<span class="size-pill ${Number(s.stock) === 0 ? 'out' : ''}">${esc(s.size)}: ${s.stock}</span>`).join('')
                         : '<span class="size-pill out">No sizes yet</span>';
                     const images = product.images || [];
                     const thumbSrc = images.length
                         ? `uploads/covers/${esc(images[0].image)}`
                         : 'assets/images/default_cover.jpg';
+                    const soldOut = sizes.length > 0 && !sizes.some(s => Number(s.stock) > 0);
                     return `
-                        <div class="product-row">
+                        <div class="product-row${soldOut ? ' out-of-stock' : ''}">
                             <div class="product-row-main">
                                 <img class="product-thumb" src="${thumbSrc}" alt="${esc(product.name)}"
                                      onerror="this.src='assets/images/default_cover.jpg'">

@@ -12,6 +12,7 @@ try {
         price DECIMAL(10,2) NOT NULL DEFAULT 0,
         cover_image VARCHAR(255) NOT NULL DEFAULT 'default_cover.jpg',
         audio_file VARCHAR(255) DEFAULT NULL,
+        preview_file VARCHAR(255) DEFAULT NULL,
         music_key VARCHAR(20) DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )");
@@ -21,7 +22,12 @@ try {
         $conn->exec("ALTER TABLE beats ADD COLUMN music_key VARCHAR(20) DEFAULT NULL");
     }
 
-    $stmt = $conn->query("SELECT id, title, producer, genre, bpm, music_key, price, cover_image, audio_file FROM beats ORDER BY created_at DESC");
+    $previewColumnExists = $conn->query("SHOW COLUMNS FROM beats LIKE 'preview_file'")->fetch();
+    if (!$previewColumnExists) {
+        $conn->exec("ALTER TABLE beats ADD COLUMN preview_file VARCHAR(255) DEFAULT NULL");
+    }
+
+    $stmt = $conn->query("SELECT id, title, producer, genre, bpm, music_key, price, cover_image, audio_file, preview_file FROM beats ORDER BY created_at DESC");
     $beats = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     echo json_encode(["success" => true, "beats" => $beats]);

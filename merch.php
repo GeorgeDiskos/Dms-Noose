@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -63,6 +66,16 @@ session_start();
             transform: translateY(-4px);
             border-color: #16dbf8;
             box-shadow: 0 0 28px rgba(22,219,248,0.2);
+        }
+
+        .merch-card.out-of-stock {
+            border-color: #ff3333;
+            box-shadow: 0 0 14px rgba(255,51,51,0.25);
+        }
+
+        .merch-card.out-of-stock:hover {
+            border-color: #ff3333;
+            box-shadow: 0 0 24px rgba(255,51,51,0.4);
         }
 
         .cover-wrapper {
@@ -184,7 +197,7 @@ session_start();
                     const soldOutBadge = soldOut ? '<div class="sold-out-badge">SOLD OUT</div>' : '';
 
                     return `
-                        <a class="merch-card" href="merch-item.php?id=${item.id}">
+                        <a class="merch-card${soldOut ? ' out-of-stock' : ''}" href="merch-item.php?id=${item.id}">
                             <div class="cover-wrapper">
                                 <img class="merch-cover" src="${cover}" alt="${escapeHtml(item.title)}"
                                      onerror="this.src='assets/images/default_cover.jpg'">
@@ -214,6 +227,15 @@ session_start();
         }
 
         loadMerch();
+    </script>
+
+    <div id="site-footer"></div>
+    <script>
+        fetch('./includes/footer.html', { cache: 'no-store' })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('site-footer').innerHTML = html;
+            });
     </script>
 </body>
 </html>

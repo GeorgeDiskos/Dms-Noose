@@ -1,4 +1,8 @@
 <?php
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
+
 // Σύνδεση με τη βάση δεδομένων - ξεκινάμε από τον κεντρικό φάκελο και μπαίνουμε στο backend/config
 require_once __DIR__ . '/backend/config/config.php';
 
@@ -50,8 +54,21 @@ if (isset($_GET['token'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Account Verification</title>
-    <link rel="stylesheet" href="login-style.css">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=10">
     <style>
+        body {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .content-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+
         /* Μικρό fix επειδή εδώ δεν έχουμε φόρμα, απλά ένα info box */
         .info-box {
             background: rgba(13, 2, 33, 0.75);
@@ -68,15 +85,16 @@ if (isset($_GET['token'])) {
 </head>
 <body>
 
-    <div class="info-box" style="border: 2px solid <?php echo $status === 'error' ? '#ff3333' : '#16dbf8'; ?>; box-shadow: 0 0 25px <?php echo $status === 'error' ? '#ff3333' : '#16dbf8'; ?>;">
-        <h2 class="title">Verification Terminal</h2>
-        
-        <p class="<?php echo $status; ?>-text" style="font-size: 18px; margin-bottom: 25px; font-weight: bold;">
-            <?php echo $message; ?>
-        </p>
+    <div class="content-wrap">
+        <div class="info-box" style="border: 2px solid <?php echo $status === 'error' ? '#ff3333' : '#16dbf8'; ?>; box-shadow: 0 0 25px <?php echo $status === 'error' ? '#ff3333' : '#16dbf8'; ?>;">
+            <h2 class="title">Verification Terminal</h2>
 
-        <a href="Log In.html" class="loginBtn" style="display: block; text-align: center; text-decoration: none;">Proceed to Log In</a>
+            <p class="<?php echo $status; ?>-text" style="font-size: 18px; margin-bottom: 25px; font-weight: bold;">
+                <?php echo $message; ?>
+            </p>
+
+            <a href="Log In.html" class="loginBtn" style="display: block; text-align: center; text-decoration: none;">Proceed to Log In</a>
+        </div>
     </div>
-
 </body>
 </html>

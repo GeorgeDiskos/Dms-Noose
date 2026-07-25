@@ -277,6 +277,87 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // ── GLOBAL NAV SEARCH (playlists, beats, merch — live dropdown) ──
+    function initSearch() {
+        const input = document.getElementById('navSearchInput');
+        const resultsBox = document.getElementById('navSearchResults');
+        if (!input || !resultsBox) return;
+
+        let debounceTimer = null;
+        let latestQuery = '';
+
+        function showBox() {
+            resultsBox.classList.add('active');
+        }
+
+        function hideBox() {
+            resultsBox.classList.remove('active');
+        }
+
+        function renderResults(items) {
+            if (!items.length) {
+                resultsBox.innerHTML = '<div class="nav-search-empty">No matches found.</div>';
+                showBox();
+                return;
+            }
+
+            resultsBox.innerHTML = items.map(item => {
+                const img = item.image && item.image !== 'default_cover.jpg'
+                    ? `uploads/covers/${escapeHtml(item.image)}`
+                    : 'assets/images/default_cover.jpg';
+                return `
+                    <a class="nav-search-item" href="${item.url}">
+                        <img class="nav-search-thumb" src="${img}" alt="" onerror="this.src='assets/images/default_cover.jpg'">
+                        <div class="nav-search-info">
+                            <div class="nav-search-title">${escapeHtml(item.title)}</div>
+                            <div class="nav-search-subtitle">${escapeHtml(item.subtitle || '')}</div>
+                        </div>
+                        <span class="nav-search-badge ${item.type}">${escapeHtml(item.type)}</span>
+                    </a>`;
+            }).join('');
+            showBox();
+        }
+
+        async function runSearch(query) {
+            latestQuery = query;
+            resultsBox.innerHTML = '<div class="nav-search-loading">Searching…</div>';
+            showBox();
+
+            try {
+                const res = await fetch(`./backend/search.php?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
+                const data = await res.json();
+                if (query !== latestQuery) return; // a newer keystroke has since fired a fresher request
+                renderResults(data.results || []);
+            } catch (e) {
+                if (query !== latestQuery) return;
+                resultsBox.innerHTML = '<div class="nav-search-empty">Search unavailable.</div>';
+                showBox();
+            }
+        }
+
+        input.addEventListener('input', () => {
+            const query = input.value.trim();
+            clearTimeout(debounceTimer);
+
+            if (query.length < 2) {
+                latestQuery = '';
+                hideBox();
+                resultsBox.innerHTML = '';
+                return;
+            }
+
+            debounceTimer = setTimeout(() => runSearch(query), 250);
+        });
+
+        input.addEventListener('focus', () => {
+            if (resultsBox.innerHTML.trim() && input.value.trim().length >= 2) showBox();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#navSearch')) hideBox();
+        });
+    }
+
     function renderAuthSection(loggedIn, username = '', role = 'user') {
         const authSection = document.getElementById('authSection');
         if (!authSection) {

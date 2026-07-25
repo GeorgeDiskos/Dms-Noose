@@ -25,8 +25,13 @@
         <a href="booking.html" class="nav-link">Book Studio</a>
     </nav>
 
-    <!-- 3. ΔΕΞΙΑ: Cart + Auth / Profile Section -->
+    <!-- 3. ΔΕΞΙΑ: Search + Cart + Auth / Profile Section -->
     <div class="nav-right">
+        <div class="nav-search" id="navSearch">
+            <input type="text" id="navSearchInput" class="nav-search-input" placeholder="Search..." autocomplete="off">
+            <div class="nav-search-results" id="navSearchResults"></div>
+        </div>
+
         <button type="button" id="cartToggleBtn" class="cart-nav-btn" aria-label="Open cart">
             <img src="includes/media/icons/cart.png" alt="Cart" class="cart-nav-icon">
             <span class="cart-badge" id="navCartBadge">0</span>

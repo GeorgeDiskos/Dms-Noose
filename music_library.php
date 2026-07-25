@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -406,6 +409,15 @@ session_start();
         }
 
         loadLibrary();
+    </script>
+
+    <div id="site-footer"></div>
+    <script>
+        fetch('./includes/footer.html', { cache: 'no-store' })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('site-footer').innerHTML = html;
+            });
     </script>
 </body>
 </html>

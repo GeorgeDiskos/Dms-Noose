@@ -1,5 +1,8 @@
 <?php
 session_start();
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -307,11 +310,14 @@ session_start();
                     const meta = [beat.producer, beat.genre, beat.bpm ? `${beat.bpm} BPM` : null, beat.music_key]
                         .filter(Boolean).map(escapeHtml).join(' • ');
 
-                    const player = beat.audio_file
+                    // Customers only ever get the preview file streamed — the
+                    // full (purchasable) audio_file is never linked here.
+                    const previewSrc = beat.preview_file || beat.audio_file;
+                    const player = previewSrc
                         ? `<div class="cyber-player" data-beat-id="${beat.id}">
                             <audio preload="metadata">
-                                <source src="uploads/tracks/${escapeHtml(beat.audio_file)}" type="audio/mpeg">
-                                <source src="uploads/tracks/${escapeHtml(beat.audio_file)}" type="audio/wav">
+                                <source src="uploads/tracks/${escapeHtml(previewSrc)}" type="audio/mpeg">
+                                <source src="uploads/tracks/${escapeHtml(previewSrc)}" type="audio/wav">
                             </audio>
                             <button type="button" class="cp-play" aria-label="Play preview">▶</button>
                             <span class="cp-time cp-current">0:00</span>
@@ -423,6 +429,15 @@ session_start();
         }
 
         loadShop();
+    </script>
+
+    <div id="site-footer"></div>
+    <script>
+        fetch('./includes/footer.html', { cache: 'no-store' })
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('site-footer').innerHTML = html;
+            });
     </script>
 </body>
 </html>
