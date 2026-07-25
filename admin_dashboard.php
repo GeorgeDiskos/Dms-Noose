@@ -16,7 +16,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Admin Portal</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=10">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=11">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -121,6 +121,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         </div>
     </div>
 
-    <script src="scripts/home.js?v=10"></script>
+    <script src="scripts/home.js?v=11"></script>
 </body>
 </html>

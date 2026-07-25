@@ -432,6 +432,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 initCart();
                 initAuthGate();
                 initActiveNavLink();
+                initSearch();
             });
     }
 
