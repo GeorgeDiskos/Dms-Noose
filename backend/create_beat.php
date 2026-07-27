@@ -19,9 +19,20 @@ $MUSIC_KEYS = ['C Major','C Minor','C# Major','C# Minor','Db Major','Db Minor','
     'Ab Major','Ab Minor','A Major','A Minor','A# Major','A# Minor','Bb Major','Bb Minor',
     'B Major','B Minor'];
 
+// Same genre list Looperman uses for its beat search filters
+$GENRES = ['8Bit Chiptune','Acid','Acoustic','Afrobeat','Ambient','Big Room','Blues','Boom Bap',
+    'Breakbeat','Chill Out','Cinematic','Classical','Comedy','Country','Crunk','Dance','Dancehall',
+    'Deep House','Dirty','Disco','Drum And Bass','Dub','Dubstep','EDM','Electro','Electronic',
+    'Ethnic','Folk','Funk','Fusion','Garage','Glitch','Grime','Grunge','Hardcore','Hardstyle',
+    'Heavy Metal','Hip Hop','House','Indie','Industrial','Jazz','Jungle','Latin','Lo-Fi','Math Rock',
+    'Moombahton','Orchestral','Phonk','Pop','Psychedelic','Punk','Rap','Rave','Reggae','Reggaeton',
+    'Religious','RnB','Rock','Samba','Ska','Soul','Spoken Word','Techno','Trance','Trap','Trip Hop',
+    'UK Drill','Vaporwave','Weird'];
+
 $title     = trim($_POST['title'] ?? '');
 $producer  = trim($_POST['producer'] ?? '');
 $genre     = trim($_POST['genre'] ?? '');
+$genre     = in_array($genre, $GENRES, true) ? $genre : null;
 $bpm       = !empty($_POST['bpm']) ? (int)$_POST['bpm'] : null;
 $price     = isset($_POST['price']) ? (float)$_POST['price'] : 0;
 $music_key = trim($_POST['music_key'] ?? '');
@@ -37,8 +48,8 @@ if ($producer === '') {
     echo json_encode(["success" => false, "message" => "Producer is required."]);
     exit;
 }
-if ($genre === '') {
-    echo json_encode(["success" => false, "message" => "Genre is required."]);
+if ($genre === null) {
+    echo json_encode(["success" => false, "message" => "Please select a genre."]);
     exit;
 }
 if ($bpm === null) {
