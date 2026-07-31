@@ -90,6 +90,7 @@ try {
 
     echo json_encode(["success" => true, "results" => $results]);
 } catch (PDOException $e) {
-    echo json_encode(["success" => false, "message" => $e->getMessage()]);
+    error_log('backend/search.php: ' . $e->getMessage());
+    echo json_encode(["success" => false, "message" => "A server error occurred. Please try again."]);
 }
 ?>

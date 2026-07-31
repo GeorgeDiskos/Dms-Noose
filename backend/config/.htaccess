@@ -1,0 +1,5 @@
+# config.php holds live DB credentials. Every backend script reaches it via
+# require_once (a filesystem include, not HTTP), so blocking direct web
+# requests to this folder can't break anything — it only stops someone from
+# requesting the file straight from a browser.
+Require all denied

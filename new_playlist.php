@@ -9,14 +9,17 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     header("Location: index.html");
     exit;
 }
+require_once __DIR__ . '/backend/csrf.php';
+$csrfToken = csrf_token();
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?php echo htmlspecialchars($csrfToken); ?>">
     <title>CYBER-NET | New Playlist</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=11">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=12">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -167,7 +170,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         <div id="msg"></div>
     </div>
 
-    <script src="scripts/home.js?v=11"></script>
+    <script src="scripts/home.js?v=12"></script>
     <script>
         let trackIndex = 1;
 

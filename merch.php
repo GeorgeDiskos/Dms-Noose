@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Merch</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=11">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=12">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -170,7 +170,7 @@ header("Expires: 0");
         <div id="merchContent" class="merch-grid"></div>
     </div>
 
-    <script src="scripts/home.js?v=11"></script>
+    <script src="scripts/home.js?v=12"></script>
     <script>
         // ── LOAD MERCH ──────────────────────────────────────────────
         async function loadMerch() {

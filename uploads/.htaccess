@@ -1,0 +1,12 @@
+# Uploaded covers/audio must be served as static files only, never executed —
+# this is the second layer behind the extension whitelist in the upload
+# handlers, in case something ever slips past that check.
+<IfModule php_module>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|phtml|php\d|phar|pl|py|cgi|asp|aspx|sh|exe|dll)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

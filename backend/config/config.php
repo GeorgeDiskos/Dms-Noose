@@ -11,7 +11,8 @@
         $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
     }catch(PDOException $e){
-        die("errro".$e->getMessage());
+        error_log("config.php DB connection failed: " . $e->getMessage());
+        die("Service temporarily unavailable. Please try again later.");
     }
 
 

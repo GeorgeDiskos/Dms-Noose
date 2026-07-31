@@ -3,6 +3,7 @@ session_start();
 
 header('Content-Type: application/json');
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/csrf.php';
 
 
 
@@ -13,6 +14,10 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || strtolo
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(["success" => false, "message" => "Invalid request method."]);
+    exit;
+}
+if (!csrf_verify()) {
+    echo json_encode(["success" => false, "message" => "Invalid or missing security token. Please refresh the page and try again."]);
     exit;
 }
 
@@ -149,6 +154,7 @@ try {
 
     echo json_encode(["success" => true, "message" => "Playlist created successfully!"]);
 } catch (PDOException $e) {
-    echo json_encode(["success" => false, "message" => "Database error: " . $e->getMessage()]);
+    error_log('backend/create_album.php: ' . $e->getMessage());
+    echo json_encode(["success" => false, "message" => "A server error occurred. Please try again."]);
 }
 ?>

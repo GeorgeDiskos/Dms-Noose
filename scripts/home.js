@@ -1,3 +1,23 @@
+// Auto-attach the CSRF token (from <meta name="csrf-token">, when present)
+// to every non-GET fetch() call on the page. Runs before DOMContentLoaded
+// so it's already active by the time page-specific inline scripts fire.
+(function() {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = function(input, init) {
+        init = init || {};
+        const method = (init.method || 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta && meta.content) {
+                const headers = new Headers(init.headers || {});
+                headers.set('X-CSRF-Token', meta.content);
+                init = Object.assign({}, init, { headers });
+            }
+        }
+        return originalFetch(input, init);
+    };
+})();
+
 document.addEventListener('DOMContentLoaded', function() {
     const navbarContainer = document.getElementById('global-navbar');
 

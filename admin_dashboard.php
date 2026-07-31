@@ -16,7 +16,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Admin Portal</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=11">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=12">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -114,6 +114,11 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
                 <p>List warehouse products in the shop, edit price/description.</p>
             </a>
 
+            <a href="manage_bookings.php" class="portal-card">
+                <h3>🎙 Manage Bookings</h3>
+                <p>Confirm, cancel or delete studio booking requests.</p>
+            </a>
+
             <a href="index.html" class="portal-card">
                 <h3>🏠 Site Home</h3>
                 <p>Return to the public site.</p>
@@ -121,6 +126,6 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
         </div>
     </div>
 
-    <script src="scripts/home.js?v=11"></script>
+    <script src="scripts/home.js?v=12"></script>
 </body>
 </html>

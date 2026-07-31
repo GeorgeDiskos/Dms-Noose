@@ -1,6 +1,10 @@
 <?php
+session_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/config/config.php';
+
+$isAdmin = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true
+    && strtolower($_SESSION['role'] ?? '') === 'admin';
 
 try {
     $conn->exec("CREATE TABLE IF NOT EXISTS beats (
@@ -30,8 +34,18 @@ try {
     $stmt = $conn->query("SELECT id, title, producer, genre, bpm, music_key, price, cover_image, audio_file, preview_file FROM beats ORDER BY created_at DESC");
     $beats = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    // The full (purchasable) audio file must never reach a non-admin client —
+    // only the preview is meant to be public/streamable before a sale exists.
+    if (!$isAdmin) {
+        foreach ($beats as &$beat) {
+            unset($beat['audio_file']);
+        }
+        unset($beat);
+    }
+
     echo json_encode(["success" => true, "beats" => $beats]);
 } catch (PDOException $e) {
-    echo json_encode(["success" => false, "message" => $e->getMessage()]);
+    error_log('backend/get_beats.php: ' . $e->getMessage());
+    echo json_encode(["success" => false, "message" => "A server error occurred. Please try again."]);
 }
 ?>

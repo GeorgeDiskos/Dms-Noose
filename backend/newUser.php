@@ -117,13 +117,15 @@
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        echo json_encode(["status" => "error", "message" => "SQL Error: " . $e->getMessage()]);
+        error_log('backend/newUser.php: ' . $e->getMessage());
+        echo json_encode(["status" => "error", "message" => "A server error occurred. Please try again."]);
     } catch (\Exception $e) {
         // 🔥 ΑΝ ΣΚΑΣΕΙ ΤΟ EMAIL: Κάνουμε Rollback και ο χρήστης ΔΕΝ δημιουργείται!
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        echo json_encode(["status" => "error", "message" => "Terminal Error: " . $e->getMessage()]);
+        error_log('backend/newUser.php: ' . $e->getMessage());
+        echo json_encode(["status" => "error", "message" => "A server error occurred. Please try again."]);
     }
     exit;
 ?>

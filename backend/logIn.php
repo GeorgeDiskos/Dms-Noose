@@ -19,22 +19,41 @@ if (empty($username) || empty($password)) {
     exit;
 }
 
+// Brute-force protection: lock an IP out after too many failed attempts
+// in a short window, regardless of which username it's trying.
+$MAX_ATTEMPTS = 8;
+$WINDOW_MINUTES = 10;
+$ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+
 try {
+    $conn->exec("CREATE TABLE IF NOT EXISTS login_attempts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        ip_address VARCHAR(45) NOT NULL,
+        attempted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX (ip_address, attempted_at)
+    )");
+
+    // Opportunistic cleanup so the table doesn't grow forever.
+    $conn->exec("DELETE FROM login_attempts WHERE attempted_at < (NOW() - INTERVAL 1 DAY)");
+
+    $countStmt = $conn->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip_address = :ip AND attempted_at > (NOW() - INTERVAL $WINDOW_MINUTES MINUTE)");
+    $countStmt->execute([':ip' => $ip]);
+    if ((int)$countStmt->fetchColumn() >= $MAX_ATTEMPTS) {
+        echo json_encode(["status" => "error", "message" => "Too many failed login attempts. Please try again in a few minutes."]);
+        exit;
+    }
+
     // 2. Αναζήτηση του χρήστη στη βάση δεδομένων
     $stmt = $conn->prepare("SELECT id, username, password, role, is_active FROM users WHERE username = :username");
     $stmt->bindParam(":username", $username);
     $stmt->execute();
-    
+
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    // 3. ΑΣΦΑΛΗΣ ΕΛΕΓΧΟΣ: Αν δεν υπάρχει ο χρήστης
-    if (!$user) {
-        echo json_encode(["status" => "error", "message" => "Invalid username or password."]);
-        exit;
-    }
-
-    // 4. ΑΣΦΑΛΗΣ ΕΛΕΓΧΟΣ: Αν ο κωδικός είναι λάθος
-    if (!password_verify($password, $user['password'])) {
+    // 3+4. ΑΣΦΑΛΗΣ ΕΛΕΓΧΟΣ: άγνωστος χρήστης ή λάθος κωδικός — ίδιο μήνυμα και
+    // στις δύο περιπτώσεις ώστε να μην αποκαλύπτεται ποιο username υπάρχει.
+    if (!$user || !password_verify($password, $user['password'] ?? '')) {
+        $conn->prepare("INSERT INTO login_attempts (ip_address) VALUES (:ip)")->execute([':ip' => $ip]);
         echo json_encode(["status" => "error", "message" => "Invalid username or password."]);
         exit;
     }
@@ -45,11 +64,15 @@ try {
         exit;
     }
 
-    // 6. ΕΠΙΤΥΧΙΑ: Δημιουργία Session
+    // 6. ΕΠΙΤΥΧΙΑ: Δημιουργία Session — νέο session id ώστε ένα ID που
+    // υπήρχε πριν τη σύνδεση (π.χ. από session fixation) να μην ισχύει πια.
+    session_regenerate_id(true);
     $_SESSION['logged_in'] = true;
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['role'] = strtolower($user['role'] ?? 'user');
+
+    $conn->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $ip]);
 
     echo json_encode([
         "status" => "success",
@@ -57,7 +80,8 @@ try {
     ]);
 
 } catch (PDOException $e) {
-    echo json_encode(["status" => "error", "message" => "Database Error: " . $e->getMessage()]);
+    error_log('backend/logIn.php: ' . $e->getMessage());
+    echo json_encode(["status" => "error", "message" => "A server error occurred. Please try again."]);
 }
 exit;
 ?>

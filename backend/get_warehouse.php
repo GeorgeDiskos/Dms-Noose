@@ -59,6 +59,7 @@ try {
 
     echo json_encode(["success" => true, "products" => $products]);
 } catch (PDOException $e) {
-    echo json_encode(["success" => false, "message" => $e->getMessage()]);
+    error_log('backend/get_warehouse.php: ' . $e->getMessage());
+    echo json_encode(["success" => false, "message" => "A server error occurred. Please try again."]);
 }
 ?>

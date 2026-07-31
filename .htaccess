@@ -1,0 +1,20 @@
+# Never let Apache list a folder's contents when there's no index file.
+Options -Indexes
+
+# Harden PHP session cookies site-wide (mod_php is confirmed active on this install).
+# session.cookie_secure is intentionally left alone here — this project is served
+# over plain HTTP on localhost during development. Turn it on (php_value session.cookie_secure 1)
+# once the site is deployed behind HTTPS.
+<IfModule php_module>
+    php_value session.cookie_httponly 1
+    php_value session.cookie_samesite Lax
+    php_value session.use_strict_mode 1
+    # cookie_lifetime 0 = a browser session cookie, deleted when the whole
+    # browser closes (not per-tab — browsers don't expose a per-tab close event).
+    php_value session.cookie_lifetime 0
+</IfModule>
+
+# Block direct web access to files that should never be downloaded raw.
+<FilesMatch "\.(sql|env|log|bak|ini|md|gitignore|gitattributes)$">
+    Require all denied
+</FilesMatch>
