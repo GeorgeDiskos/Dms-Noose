@@ -635,6 +635,79 @@ body {
     }
 }
 
+/* ===== HERO SPLIT PANEL ===== */
+.hero-split {
+    display: flex;
+    max-width: 1200px;
+    width: 100%;
+    height: 340px;
+    margin: 0 auto 50px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(22, 219, 248, 0.3);
+    box-shadow: 0 0 30px rgba(192, 136, 241, 0.15);
+    position: relative;
+    z-index: 1;
+}
+
+.hero-split-panel {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+    cursor: default;
+}
+
+.hero-split-panel[href] {
+    cursor: pointer;
+}
+
+/* Placeholder art until real photos replace these — swap in a
+   background-image (e.g. url('../assets/images/xxx.jpg')) per panel. */
+.hero-split-left {
+    background: linear-gradient(135deg, rgba(22, 219, 248, 0.25), rgba(13, 2, 33, 0.9));
+}
+
+.hero-split-right {
+    background: linear-gradient(135deg, rgba(192, 136, 241, 0.25), rgba(13, 2, 33, 0.9));
+}
+
+.hero-split-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(3, 0, 30, 0.85) 0%, transparent 55%);
+}
+
+.hero-split-panel:hover .hero-split-caption {
+    transform: translateY(-4px);
+}
+
+.hero-split-caption {
+    position: relative;
+    z-index: 1;
+    padding: 22px 24px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow: 0 0 12px rgba(22, 219, 248, 0.6);
+    transition: transform 0.3s ease;
+}
+
+.hero-split-divider {
+    width: 2px;
+    flex-shrink: 0;
+    background: linear-gradient(to bottom, transparent, rgba(22, 219, 248, 0.6), transparent);
+}
+
 /* ===== TITLE ===== */
 .title {
     font-family: 'Orbitron', sans-serif;
@@ -880,6 +953,21 @@ body {
 
     .main-container {
         padding: 40px 20px;
+    }
+
+    .hero-split {
+        flex-direction: column;
+        height: auto;
+    }
+
+    .hero-split-panel {
+        height: 200px;
+    }
+
+    .hero-split-divider {
+        width: 100%;
+        height: 2px;
+        background: linear-gradient(to right, transparent, rgba(22, 219, 248, 0.6), transparent);
     }
 
     .auth-buttons {

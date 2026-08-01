@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>CYBER-NET | Digital Music Network</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=12">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=14">
 </head>
 <body>
 
@@ -16,6 +16,18 @@
     <main class="main-container">
         <h1 class="title">Welcome to the Matrix</h1>
         <p class="subtitle">Enter the Digital Network - Your Music, Your Control</p>
+
+        <!-- Photos/captions/links for both sides are set by the admin from
+             manage_hero.php and loaded below via backend/get_hero.php. -->
+        <section class="hero-split">
+            <a class="hero-split-panel hero-split-left" id="heroPanelLeft">
+                <div class="hero-split-caption" id="heroCaptionLeft">Caption One</div>
+            </a>
+            <div class="hero-split-divider"></div>
+            <a class="hero-split-panel hero-split-right" id="heroPanelRight">
+                <div class="hero-split-caption" id="heroCaptionRight">Caption Two</div>
+            </a>
+        </section>
 
         <div class="features-container">
             <div class="feature-card">
@@ -54,6 +66,35 @@
             .then(html => {
                 document.getElementById('site-footer').innerHTML = html;
             });
+
+        (async function loadHero() {
+            try {
+                const res = await fetch('./backend/get_hero.php', { cache: 'no-store' });
+                const data = await res.json();
+                if (!data.success) return;
+
+                ['left', 'right'].forEach(side => {
+                    const panel = data.panels[side];
+                    if (!panel) return;
+
+                    const label = side.charAt(0).toUpperCase() + side.slice(1);
+                    const panelEl = document.getElementById('heroPanel' + label);
+                    const captionEl = document.getElementById('heroCaption' + label);
+
+                    if (panel.image) {
+                        panelEl.style.backgroundImage = `url('uploads/covers/${panel.image}')`;
+                    }
+                    if (panel.caption) {
+                        captionEl.textContent = panel.caption;
+                    }
+                    if (panel.link_url) {
+                        panelEl.href = panel.link_url;
+                    }
+                });
+            } catch (e) {
+                // Keep the placeholder gradients/captions as a safe fallback.
+            }
+        })();
     </script>
 </body>
 </html>

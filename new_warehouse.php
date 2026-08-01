@@ -19,7 +19,7 @@ $csrfToken = csrf_token();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo htmlspecialchars($csrfToken); ?>">
     <title>CYBER-NET | New Warehouse Product</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=12">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=14">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
