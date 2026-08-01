@@ -11,6 +11,11 @@ try {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )");
 
+    $descColumn = $conn->query("SHOW COLUMNS FROM hero_panels LIKE 'description'")->fetch();
+    if (!$descColumn) {
+        $conn->exec("ALTER TABLE hero_panels ADD COLUMN description VARCHAR(300) DEFAULT NULL");
+    }
+
     foreach (['left', 'right'] as $side) {
         $exists = $conn->prepare("SELECT 1 FROM hero_panels WHERE side = :side");
         $exists->execute([':side' => $side]);
@@ -19,7 +24,7 @@ try {
         }
     }
 
-    $stmt = $conn->query("SELECT side, image, caption, link_url FROM hero_panels");
+    $stmt = $conn->query("SELECT side, image, caption, link_url, description FROM hero_panels");
     $panels = ['left' => null, 'right' => null];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $panels[$row['side']] = $row;

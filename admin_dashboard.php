@@ -16,7 +16,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Admin Portal</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=14">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=17">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -120,8 +120,8 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
             </a>
 
             <a href="manage_hero.php" class="portal-card">
-                <h3>🖼 Homepage Hero</h3>
-                <p>Set the photos, captions and links for the homepage split panel.</p>
+                <h3>🖼 Homepage Content</h3>
+                <p>Edit the hero split panel and the four feature cards on the homepage.</p>
             </a>
 
             <a href="index.html" class="portal-card">

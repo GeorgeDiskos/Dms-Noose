@@ -656,8 +656,6 @@ body {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    background-size: cover;
-    background-position: center;
     overflow: hidden;
     text-decoration: none;
     color: inherit;
@@ -668,14 +666,29 @@ body {
     cursor: pointer;
 }
 
+/* The photo lives in its own layer so :hover can blur just the image,
+   never the caption/description text sitting above it. */
+.hero-split-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    transition: filter 0.35s ease, transform 0.35s ease;
+}
+
 /* Placeholder art until real photos replace these — swap in a
    background-image (e.g. url('../assets/images/xxx.jpg')) per panel. */
-.hero-split-left {
+.hero-split-left .hero-split-bg {
     background: linear-gradient(135deg, rgba(22, 219, 248, 0.25), rgba(13, 2, 33, 0.9));
 }
 
-.hero-split-right {
+.hero-split-right .hero-split-bg {
     background: linear-gradient(135deg, rgba(192, 136, 241, 0.25), rgba(13, 2, 33, 0.9));
+}
+
+.hero-split-panel:hover .hero-split-bg {
+    filter: blur(6px);
+    transform: scale(1.08);
 }
 
 .hero-split-panel::before {
@@ -683,10 +696,16 @@ body {
     position: absolute;
     inset: 0;
     background: linear-gradient(to top, rgba(3, 0, 30, 0.85) 0%, transparent 55%);
+    transition: background 0.35s ease;
+}
+
+.hero-split-panel:hover::before {
+    background: rgba(3, 0, 30, 0.6);
 }
 
 .hero-split-panel:hover .hero-split-caption {
-    transform: translateY(-4px);
+    opacity: 0;
+    transform: translateY(-8px);
 }
 
 .hero-split-caption {
@@ -699,7 +718,31 @@ body {
     text-transform: uppercase;
     color: #fff;
     text-shadow: 0 0 12px rgba(22, 219, 248, 0.6);
-    transition: transform 0.3s ease;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.hero-split-desc {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #fff;
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+}
+
+.hero-split-panel:hover .hero-split-desc {
+    opacity: 1;
+    transform: translateY(0);
 }
 
 .hero-split-divider {
@@ -854,44 +897,101 @@ body {
 }
 
 .feature-card {
-    background: rgba(13, 2, 33, 0.6);
+    position: relative;
+    min-height: 220px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
     border: 2px solid #c088f1;
     border-radius: 12px;
-    padding: 30px 20px;
+    padding: 24px 20px;
     text-align: center;
-    transition: all 0.3s ease;
+    overflow: hidden;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
     box-shadow: 0 0 15px rgba(192, 136, 241, 0.2);
-    backdrop-filter: blur(8px);
+    text-decoration: none;
+    color: inherit;
+    cursor: default;
+}
+
+.feature-card[href] {
+    cursor: pointer;
 }
 
 .feature-card:hover {
     border-color: #16dbf8;
-    background: rgba(13, 2, 33, 0.9);
     box-shadow: 0 0 30px #16dbf8, inset 0 0 15px rgba(22, 219, 248, 0.1);
-    transform: translateY(-10px);
 }
 
-.feature-icon {
-    font-size: 48px;
-    margin-bottom: 15px;
-    display: inline-block;
+/* The photo lives in its own layer so :hover can blur just the image,
+   never the title/description text sitting above it. */
+.feature-card-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(192, 136, 241, 0.2), rgba(13, 2, 33, 0.9));
+    background-size: cover;
+    background-position: center;
+    transition: filter 0.35s ease, transform 0.35s ease;
 }
 
-.feature-card h3 {
+.feature-card:hover .feature-card-bg {
+    filter: blur(6px);
+    transform: scale(1.08);
+}
+
+.feature-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(3, 0, 30, 0.85) 0%, transparent 55%);
+    transition: background 0.35s ease;
+}
+
+.feature-card:hover::before {
+    background: rgba(3, 0, 30, 0.6);
+}
+
+.feature-card:hover .feature-card-title {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+
+.feature-card-title {
+    position: relative;
+    z-index: 1;
     font-family: 'Orbitron', sans-serif;
-    font-size: 18px;
+    font-size: 16px;
     color: #c088f1;
-    margin-bottom: 15px;
+    margin: 0;
     text-transform: uppercase;
     letter-spacing: 1px;
     text-shadow: 0 0 8px rgba(192, 136, 241, 0.5);
+    transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
-.feature-card p {
-    color: #16dbf8;
-    font-size: 14px;
+.feature-card-desc {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    margin: 0;
+    font-size: 13px;
     line-height: 1.6;
-    opacity: 0.9;
+    color: #fff;
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: none;
+}
+
+.feature-card:hover .feature-card-desc {
+    opacity: 1;
+    transform: translateY(0);
 }
 
 /* ===== CTA BUTTON ===== */

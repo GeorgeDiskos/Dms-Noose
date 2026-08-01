@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>CYBER-NET | Digital Music Network</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=14">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=17">
 </head>
 <body>
 
@@ -21,38 +21,44 @@
              manage_hero.php and loaded below via backend/get_hero.php. -->
         <section class="hero-split">
             <a class="hero-split-panel hero-split-left" id="heroPanelLeft">
+                <div class="hero-split-bg" id="heroBgLeft"></div>
                 <div class="hero-split-caption" id="heroCaptionLeft">Caption One</div>
+                <div class="hero-split-desc" id="heroDescLeft"></div>
             </a>
             <div class="hero-split-divider"></div>
             <a class="hero-split-panel hero-split-right" id="heroPanelRight">
+                <div class="hero-split-bg" id="heroBgRight"></div>
                 <div class="hero-split-caption" id="heroCaptionRight">Caption Two</div>
+                <div class="hero-split-desc" id="heroDescRight"></div>
             </a>
         </section>
 
-        <div class="features-container">
-            <div class="feature-card">
-                <div class="feature-icon">🎵</div>
-                <h3>Music Library</h3>
-                <p>Explore unlimited digital tracks and build your personal collection</p>
-            </div>
+        <!-- The admin adds/edits/removes cards from manage_hero.php; the
+             current set is loaded below via backend/get_features.php. -->
+        <div class="features-container" id="featuresContainer">
+            <a class="feature-card">
+                <div class="feature-card-bg"></div>
+                <h3 class="feature-card-title">Music Library</h3>
+                <p class="feature-card-desc">Explore unlimited digital tracks and build your personal collection</p>
+            </a>
 
-            <div class="feature-card">
-                <div class="feature-icon">🛍️</div>
-                <h3>E-Shop</h3>
-                <p>Purchase exclusive content and premium merchandise from artists</p>
-            </div>
+            <a class="feature-card">
+                <div class="feature-card-bg"></div>
+                <h3 class="feature-card-title">E-Shop</h3>
+                <p class="feature-card-desc">Purchase exclusive content and premium merchandise from artists</p>
+            </a>
 
-            <div class="feature-card">
-                <div class="feature-icon">🎙️</div>
-                <h3>Studio Booking</h3>
-                <p>Reserve professional studio time and connect with sound engineers</p>
-            </div>
+            <a class="feature-card">
+                <div class="feature-card-bg"></div>
+                <h3 class="feature-card-title">Studio Booking</h3>
+                <p class="feature-card-desc">Reserve professional studio time and connect with sound engineers</p>
+            </a>
 
-            <div class="feature-card">
-                <div class="feature-icon">🔐</div>
-                <h3>Secure Access</h3>
-                <p>Your data is protected with advanced encryption technology</p>
-            </div>
+            <a class="feature-card">
+                <div class="feature-card-bg"></div>
+                <h3 class="feature-card-title">Secure Access</h3>
+                <p class="feature-card-desc">Your data is protected with advanced encryption technology</p>
+            </a>
         </div>
 
     </main>
@@ -79,13 +85,18 @@
 
                     const label = side.charAt(0).toUpperCase() + side.slice(1);
                     const panelEl = document.getElementById('heroPanel' + label);
+                    const bgEl = document.getElementById('heroBg' + label);
                     const captionEl = document.getElementById('heroCaption' + label);
+                    const descEl = document.getElementById('heroDesc' + label);
 
                     if (panel.image) {
-                        panelEl.style.backgroundImage = `url('uploads/covers/${panel.image}')`;
+                        bgEl.style.backgroundImage = `url('uploads/covers/${panel.image}')`;
                     }
                     if (panel.caption) {
                         captionEl.textContent = panel.caption;
+                    }
+                    if (panel.description) {
+                        descEl.textContent = panel.description;
                     }
                     if (panel.link_url) {
                         panelEl.href = panel.link_url;
@@ -93,6 +104,44 @@
                 });
             } catch (e) {
                 // Keep the placeholder gradients/captions as a safe fallback.
+            }
+        })();
+
+        (async function loadFeatures() {
+            try {
+                const res = await fetch('./backend/get_features.php', { cache: 'no-store' });
+                const data = await res.json();
+                if (!data.success) return; // fetch/server failure — keep the hardcoded cards as a fallback
+
+                const container = document.getElementById('featuresContainer');
+
+                if (!data.cards.length) {
+                    container.innerHTML = ''; // admin deleted every card on purpose
+                    return;
+                }
+
+                container.innerHTML = data.cards.map(() => `
+                    <a class="feature-card">
+                        <div class="feature-card-bg"></div>
+                        <h3 class="feature-card-title"></h3>
+                        <p class="feature-card-desc"></p>
+                    </a>`).join('');
+
+                // Title/description are set via textContent (not template
+                // interpolation) so admin-entered text can never break out
+                // of the card markup.
+                container.querySelectorAll('.feature-card').forEach((cardEl, i) => {
+                    if (data.cards[i].image) {
+                        cardEl.querySelector('.feature-card-bg').style.backgroundImage = `url('uploads/covers/${data.cards[i].image}')`;
+                    }
+                    cardEl.querySelector('.feature-card-title').textContent = data.cards[i].title || '';
+                    cardEl.querySelector('.feature-card-desc').textContent = data.cards[i].description || '';
+                    if (data.cards[i].link_url) {
+                        cardEl.href = data.cards[i].link_url;
+                    }
+                });
+            } catch (e) {
+                // Keep the hardcoded cards as a safe fallback.
             }
         })();
     </script>

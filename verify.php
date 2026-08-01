@@ -54,7 +54,7 @@ if (isset($_GET['token'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Account Verification</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=14">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=17">
     <style>
         body {
             display: flex;

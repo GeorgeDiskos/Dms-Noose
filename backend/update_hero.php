@@ -18,9 +18,10 @@ if (!csrf_verify()) {
     exit;
 }
 
-$side    = trim($_POST['side'] ?? '');
-$caption = trim($_POST['caption'] ?? '');
-$linkUrl = trim($_POST['link_url'] ?? '');
+$side        = trim($_POST['side'] ?? '');
+$caption     = trim($_POST['caption'] ?? '');
+$linkUrl     = trim($_POST['link_url'] ?? '');
+$description = trim($_POST['description'] ?? '');
 
 if (!in_array($side, ['left', 'right'], true)) {
     echo json_encode(["success" => false, "message" => "Invalid panel side."]);
@@ -36,6 +37,11 @@ try {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )");
 
+    $descColumn = $conn->query("SHOW COLUMNS FROM hero_panels LIKE 'description'")->fetch();
+    if (!$descColumn) {
+        $conn->exec("ALTER TABLE hero_panels ADD COLUMN description VARCHAR(300) DEFAULT NULL");
+    }
+
     $existingStmt = $conn->prepare("SELECT image FROM hero_panels WHERE side = :side");
     $existingStmt->execute([':side' => $side]);
     $existing = $existingStmt->fetch(PDO::FETCH_ASSOC);
@@ -44,8 +50,8 @@ try {
         $existing = ['image' => null];
     }
 
-    $sql    = "UPDATE hero_panels SET caption = :caption, link_url = :link_url";
-    $params = [':caption' => $caption, ':link_url' => $linkUrl, ':side' => $side];
+    $sql    = "UPDATE hero_panels SET caption = :caption, link_url = :link_url, description = :description";
+    $params = [':caption' => $caption, ':link_url' => $linkUrl, ':description' => $description, ':side' => $side];
 
     if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
         $ext = strtolower(pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION));
