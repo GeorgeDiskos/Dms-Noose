@@ -638,9 +638,9 @@ body {
 /* ===== HERO SPLIT PANEL ===== */
 .hero-split {
     display: flex;
-    max-width: 1200px;
+    max-width: 1500px;
     width: 100%;
-    height: 340px;
+    height: 560px;
     margin: 0 auto 50px;
     border-radius: 14px;
     overflow: hidden;

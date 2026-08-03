@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Beat Shop</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=17">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
