@@ -51,10 +51,13 @@ header("Expires: 0");
 
         .game-card {
             position: relative;
+            display: block;
             background: rgba(13, 2, 33, 0.95);
             border: 1px solid rgba(22, 219, 248, 0.3);
             border-radius: 12px;
             overflow: hidden;
+            text-decoration: none;
+            color: inherit;
             transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
         }
 
@@ -116,6 +119,12 @@ header("Expires: 0");
             color: #c088f1;
         }
 
+        .game-status.playable {
+            background: rgba(0, 255, 102, 0.12);
+            border: 1px solid rgba(0, 255, 102, 0.5);
+            color: #00ff66;
+        }
+
         .game-status.planned {
             background: rgba(255, 255, 255, 0.06);
             border: 1px solid rgba(255, 255, 255, 0.2);
@@ -140,18 +149,18 @@ header("Expires: 0");
         </div>
 
         <div class="games-grid">
-            <div class="game-card">
+            <a class="game-card" href="pacman-procedural.html">
                 <div class="game-card-thumb">
-                    <img src="assets/pacman/dms.PNG" alt="Pacman-style game">
+                    <img src="assets/pacman/heads/dms_pacman_1.png" alt="Pacman-style game">
                 </div>
                 <div class="game-card-body">
                     <div class="game-card-title-row">
                         <h3 class="game-card-title">Pacman</h3>
-                        <span class="game-status in-development">In Development</span>
+                        <span class="game-status playable">Playable Beta</span>
                     </div>
                     <p>A custom Pacman-style maze game with CYBER-NET's own characters.</p>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 

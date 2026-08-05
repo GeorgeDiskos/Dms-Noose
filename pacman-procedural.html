@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procedural Pac-Man — Canvas Only</title>
+<style>
+    /* ============================================================
+       PAGE STYLE — purely cosmetic, safe to change freely.
+       ============================================================ */
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #050014;
+        font-family: 'Courier New', monospace;
+        color: #fff;
+    }
+
+    h1 {
+        margin: 0;
+        color: #16dbf8;
+        letter-spacing: 4px;
+        text-shadow: 0 0 14px rgba(22, 219, 248, 0.7);
+        font-size: 22px;
+    }
+
+    #hud {
+        display: flex;
+        gap: 26px;
+        font-size: 15px;
+        letter-spacing: 1px;
+        color: #16dbf8;
+    }
+
+    #hud span { color: #fff; font-weight: bold; }
+
+    #gameCanvas {
+        background: #000;
+        border: 2px solid #16dbf8;
+        box-shadow: 0 0 30px rgba(22, 219, 248, 0.35);
+        border-radius: 6px;
+    }
+
+    #msg {
+        min-height: 22px;
+        font-size: 15px;
+        letter-spacing: 1px;
+        color: #00ff66;
+    }
+
+    #hint {
+        font-size: 12px;
+        color: #7d7d9c;
+    }
+</style>
+</head>
+<body>
+
+    <h1>PAC-MAN // PROCEDURAL</h1>
+    <div id="hud">DOTS: <span id="dotsLeft">0</span>&nbsp;&nbsp;SCORE: <span id="score">0</span></div>
+    <canvas id="gameCanvas"></canvas>
+    <div id="msg"></div>
+    <div id="hint">Arrow keys / WASD to move</div>
+
+<script>
+/* ================================================================
+   ==============  1. CONFIG — EDIT THESE FREELY  =================
+   ================================================================ */
+
+// Size of one maze tile in pixels. Change this to make the whole
+// board bigger/smaller — everything else scales off this one number.
+const TILE_SIZE = 32;
+
+// Colour palette for the neon-arcade look. Change any of these to
+// re-theme the game without touching the drawing code below.
+const COLORS = {
+    background:   '#000000',
+    pellet:       '#f5edc9',   // cream/yellow pellet
+    ghostHouse:   '#33c6ff',   // ghost house outline colour
+    player:       '#ffe94d',
+    playerOutline:'#16dbf8',
+    ghost:        '#ff3355',
+    ghostOutline: '#ffb3c1',
+};
+
+// Wall colour is a smooth hue sweep across the board (pink -> purple ->
+// blue -> cyan) instead of two hard-alternating colours, so neighbouring
+// wall segments blend into each other. HUE_START/HUE_SPAN control the
+// range of the sweep — e.g. set HUE_SPAN to 360 for a full rainbow.
+const HUE_START = 300; // 300 = pink/magenta
+const HUE_SPAN = 140;  // sweeps through purple and blue up to ~80 = yellow-green
+function wallColorAt(row, col) {
+    const t = (row + col) / (ROWS + COLS); // 0 (top-left) -> 1 (bottom-right)
+    const hue = (HUE_START + t * HUE_SPAN) % 360;
+    return `hsl(${hue}, 100%, 60%)`;
+}
+
+/* ================================================================
+   ==============  2. MAZE DATA (2D ARRAY)  ========================
+   ================================================================
+   1 = Wall
+   0 = Empty walkable tile (no pellet)
+   2 = Pellet (walkable, has a dot to eat)
+   3 = Ghost House / Door (blocked to the player, ghosts live here)
+
+   This 21x21 layout was generated with a maze-carving algorithm and
+   then mirrored left<->right so it's perfectly symmetric, exactly
+   like a classic Pac-Man board. Swap in your own 21-wide rows here
+   if you want a different layout — just keep every row the same
+   length and keep the outer ring as 1s (except the tunnel row).
+   ================================================================ */
+const MAZE = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1],
+  [1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1],
+  [1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1],
+  [1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1],
+  [1,2,1,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,1,2,1],
+  [0,0,1,1,1,1,1,2,1,3,3,3,1,2,1,1,1,1,1,0,0],
+  [1,2,2,2,2,2,1,2,2,3,3,3,2,2,1,2,2,2,2,2,1],
+  [1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1],
+  [1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1],
+  [1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+];
+
+const ROWS = MAZE.length;
+const COLS = MAZE[0].length;
+const TUNNEL_ROW = 10; // the row with the left/right side portals (col 0 <-> col 20)
+
+const PLAYER_START = { row: 1, col: 1 };
+const GHOST_START   = { row: 9, col: 10 }; // just above the ghost house door
+
+/* ================================================================
+   ==============  3. CANVAS SETUP  ================================
+   ================================================================ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * TILE_SIZE;
+canvas.height = ROWS * TILE_SIZE;
+
+/* ================================================================
+   ==============  4. COLLISION — canMove(gridX, gridY)  ===========
+   ================================================================
+   Takes INTEGER tile coordinates (not pixels) and looks the value
+   straight up in the MAZE array. Walls (1) and the ghost house (3)
+   block movement; 0 and 2 are walkable. The tunnel row wraps around
+   left/right instead of being blocked by the edge of the array.
+   ================================================================ */
+function canMove(gridX, gridY) {
+    if (gridY < 0 || gridY >= ROWS) return false;
+
+    let gx = gridX;
+    if (gx < 0 || gx >= COLS) {
+        // Only the tunnel row allows walking off one edge and
+        // reappearing on the other — everywhere else, out of bounds
+        // is just a wall.
+        if (gridY !== TUNNEL_ROW) return false;
+        gx = (gx + COLS) % COLS;
+    }
+
+    const tile = MAZE[gridY][gx];
+    return tile !== 1 && tile !== 3;
+}
+
+// Same rule, but for ghosts: only real walls (1) block them — the ghost
+// house / door (3) is exactly where they live, so they can pass through
+// it freely. The player-only version above is what actually keeps the
+// player out.
+function canGhostMove(gridX, gridY) {
+    if (gridY < 0 || gridY >= ROWS) return false;
+
+    let gx = gridX;
+    if (gx < 0 || gx >= COLS) {
+        if (gridY !== TUNNEL_ROW) return false;
+        gx = (gx + COLS) % COLS;
+    }
+
+    return MAZE[gridY][gx] !== 1;
+}
+
+/* ================================================================
+   ==============  5. PROCEDURAL RENDERING — drawMap()  =============
+   ================================================================
+   Nothing here is an image — every wall, pellet and door is drawn
+   with plain canvas shapes based on the MAZE array.
+   ================================================================ */
+function drawMap() {
+    ctx.fillStyle = COLORS.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Ghost house fill + pellets first (background layer, under the wall lines).
+    for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+            const tile = MAZE[row][col];
+            const x = col * TILE_SIZE;
+            const y = row * TILE_SIZE;
+
+            if (tile === 3) {
+                drawGhostHouseTile(x, y, row, col);
+            } else if (tile === 2) {
+                drawPellet(x, y);
+            }
+            // tile === 0 or 1 -> nothing drawn here (walls are lines, see below)
+        }
+    }
+
+    // Walls are drawn as connected NEON LINES along the border between a
+    // wall tile and an open tile — not as filled boxes — which is what
+    // makes adjoining walls read as one continuous corridor outline.
+    drawWallLines();
+    drawGhostHouseOutline();
+}
+
+// True if (row,col) should be treated as "solid wall" for line-drawing
+// purposes. Off the edge of the grid counts as solid too, so the maze's
+// outer border still gets an inner boundary line.
+function isWallTile(row, col) {
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+    return MAZE[row][col] === 1;
+}
+
+// For every wall tile, look at its 4 neighbours: wherever a neighbour is
+// NOT a wall, that shared edge is part of the visible maze boundary, so
+// we add a line segment for it. Collecting every edge first and stroking
+// them all in one path is what lets adjacent segments join into smooth
+// continuous corners instead of separate little dashes.
+function drawWallLines() {
+    // Group edges by the smooth hue at their tile (see wallColorAt) so
+    // neighbouring walls blend gradually into the next colour instead of
+    // hard-switching between two fixed colours. Grouping into buckets
+    // (instead of one stroke() call per edge) keeps this fast — there are
+    // only ever ROWS+COLS-1 possible hue steps.
+    const buckets = new Map(); // colour string -> edges[]
+
+    for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+            if (!isWallTile(row, col)) continue;
+            const x = col * TILE_SIZE;
+            const y = row * TILE_SIZE;
+            const color = wallColorAt(row, col);
+            if (!buckets.has(color)) buckets.set(color, []);
+            const bucket = buckets.get(color);
+
+            if (!isWallTile(row - 1, col)) bucket.push([x, y, x + TILE_SIZE, y]);                         // top edge
+            if (!isWallTile(row + 1, col)) bucket.push([x, y + TILE_SIZE, x + TILE_SIZE, y + TILE_SIZE]); // bottom edge
+            if (!isWallTile(row, col - 1)) bucket.push([x, y, x, y + TILE_SIZE]);                         // left edge
+            if (!isWallTile(row, col + 1)) bucket.push([x + TILE_SIZE, y, x + TILE_SIZE, y + TILE_SIZE]); // right edge
+        }
+    }
+
+    for (const [color, edges] of buckets) {
+        strokeEdges(edges, color, 7, 3);
+    }
+}
+
+function isGhostHouseTile(row, col) {
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+    return MAZE[row][col] === 3;
+}
+
+// Same edge-tracing technique as drawWallLines(), just for the ghost
+// house block so it still reads as an enclosed room.
+function drawGhostHouseOutline() {
+    const edges = [];
+    for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+            if (!isGhostHouseTile(row, col)) continue;
+            const x = col * TILE_SIZE;
+            const y = row * TILE_SIZE;
+            if (!isGhostHouseTile(row - 1, col)) edges.push([x, y, x + TILE_SIZE, y]);
+            if (!isGhostHouseTile(row + 1, col)) edges.push([x, y + TILE_SIZE, x + TILE_SIZE, y + TILE_SIZE]);
+            if (!isGhostHouseTile(row, col - 1)) edges.push([x, y, x, y + TILE_SIZE]);
+            if (!isGhostHouseTile(row, col + 1)) edges.push([x + TILE_SIZE, y, x + TILE_SIZE, y + TILE_SIZE]);
+        }
+    }
+    strokeEdges(edges, COLORS.ghostHouse, 7, 3);
+}
+
+// Shared line-stroking helper: draws a whole batch of [x1,y1,x2,y2]
+// segments as one glowing neon pass. Called twice per shape (once wide
+// + blurry for the outer glow, once thin + bright for the core line) to
+// get the "double neon line" look.
+function strokeEdges(edges, color, blur, width) {
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = blur;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of edges) {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+// The ghost house is left unfilled (just its outline, drawn by
+// drawGhostHouseOutline()) so it reads as a hollow room rather than a
+// solid block — this only adds the single horizontal "door" bar across
+// the middle row of the 3x3 house, matching the reference art.
+function drawGhostHouseTile(x, y, row, col) {
+    if (row === 10 && (col === 9 || col === 10 || col === 11)) {
+        ctx.save();
+        ctx.fillStyle = COLORS.ghostHouse;
+        ctx.shadowColor = COLORS.ghostHouse;
+        ctx.shadowBlur = 6;
+        ctx.fillRect(x + 3, y + TILE_SIZE / 2 - 2, TILE_SIZE - 6, 4);
+        ctx.restore();
+    }
+}
+
+// Small square pellet (instead of a circle) — matches the cream-coloured
+// square dots in the reference art.
+function drawPellet(x, y) {
+    const size = 6;
+    const px = x + TILE_SIZE / 2 - size / 2;
+    const py = y + TILE_SIZE / 2 - size / 2;
+    ctx.save();
+    ctx.fillStyle = COLORS.pellet;
+    ctx.shadowColor = COLORS.pellet;
+    ctx.shadowBlur = 4;
+    ctx.fillRect(px, py, size, size);
+    ctx.restore();
+}
+
+/* ================================================================
+   ==============  6. PLAYER — movement + input  ===================
+   ================================================================
+   The player always occupies one tile and glides smoothly to the
+   next one. A move only ever starts after canMove() has approved
+   the destination tile, so it's never possible to walk into a wall.
+   ================================================================ */
+const DIR_VECTORS = {
+    up:    { dx: 0, dy: -1 },
+    down:  { dx: 0, dy: 1 },
+    left:  { dx: -1, dy: 0 },
+    right: { dx: 1, dy: 0 },
+};
+
+const player = {
+    col: PLAYER_START.col,
+    row: PLAYER_START.row,
+    x: PLAYER_START.col * TILE_SIZE,
+    y: PLAYER_START.row * TILE_SIZE,
+    dir: null,
+    nextDir: null,
+    moving: false,
+    targetCol: PLAYER_START.col,
+    targetRow: PLAYER_START.row,
+};
+
+const PLAYER_SPEED = 3; // pixels per frame while gliding between tiles
+
+const KEY_MAP = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right',
+};
+
+document.addEventListener('keydown', (e) => {
+    const dir = KEY_MAP[e.key];
+    if (dir) {
+        player.nextDir = dir;
+        e.preventDefault();
+    }
+});
+
+function startMoveIfPossible(entity, dir, moveCheck) {
+    if (!dir) return false;
+    const { dx, dy } = DIR_VECTORS[dir];
+    const targetCol = entity.col + dx;
+    const targetRow = entity.row + dy;
+
+    if (!moveCheck(targetCol, targetRow)) return false;
+
+    entity.dir = dir;
+    entity.targetCol = (targetCol + COLS) % COLS; // wrap for the tunnel
+    entity.targetRow = targetRow;
+    entity.moving = true;
+    return true;
+}
+
+function updatePlayer() {
+    if (!player.moving) {
+        // Try the queued input first (lets you "buffer" a turn slightly
+        // before reaching the intersection), then fall back to
+        // continuing in the same direction.
+        if (!startMoveIfPossible(player, player.nextDir, canMove)) {
+            startMoveIfPossible(player, player.dir, canMove);
+        }
+    }
+
+    if (player.moving) {
+        const { dx, dy } = DIR_VECTORS[player.dir];
+        player.x += dx * PLAYER_SPEED;
+        player.y += dy * PLAYER_SPEED;
+
+        // Handle the tunnel visually: once the player glides off the
+        // canvas edge, pop them out the other side.
+        if (player.x < -TILE_SIZE / 2) player.x = canvas.width - TILE_SIZE / 2;
+        if (player.x > canvas.width - TILE_SIZE / 2) player.x = -TILE_SIZE / 2;
+
+        const targetX = player.targetCol * TILE_SIZE;
+        const targetY = player.targetRow * TILE_SIZE;
+        const reached = Math.abs(player.x - targetX) <= PLAYER_SPEED && Math.abs(player.y - targetY) <= PLAYER_SPEED;
+        // also treat "reached" when wrapping through the tunnel edge
+        const wrapped = (player.targetCol === 0 && player.x < 0) || (player.targetCol === COLS - 1 && player.x > canvas.width);
+
+        if (reached || wrapped) {
+            player.col = player.targetCol;
+            player.row = player.targetRow;
+            player.x = targetX;
+            player.y = targetY;
+            player.moving = false;
+            eatPelletAt(player.row, player.col);
+        }
+    }
+}
+
+/* ================================================================
+   ==============  7. PELLETS — eating logic  =======================
+   ================================================================ */
+let dotsLeft = 0;
+let score = 0;
+for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+        if (MAZE[row][col] === 2) dotsLeft++;
+    }
+}
+
+const dotsLeftEl = document.getElementById('dotsLeft');
+const scoreEl = document.getElementById('score');
+const msgEl = document.getElementById('msg');
+dotsLeftEl.textContent = dotsLeft;
+
+function eatPelletAt(row, col) {
+    if (MAZE[row][col] === 2) {
+        MAZE[row][col] = 0; // <-- this is the "disappear" step: 2 becomes 0
+        dotsLeft--;
+        score += 10;
+        dotsLeftEl.textContent = dotsLeft;
+        scoreEl.textContent = score;
+        if (dotsLeft === 0) {
+            running = false;
+            msgEl.textContent = '🎉 CLEARED! Refresh the page to play again.';
+        }
+    }
+}
+
+/* ================================================================
+   ==============  8. GHOST — simple BFS chase  =====================
+   ================================================================
+   Optional but included so the "Pac-Man" part of the game actually
+   has something to avoid. Uses the exact same canMove() rule as the
+   player, so it never cuts through a wall either.
+   ================================================================ */
+const ghost = {
+    col: GHOST_START.col, row: GHOST_START.row,
+    x: GHOST_START.col * TILE_SIZE, y: GHOST_START.row * TILE_SIZE,
+    dir: 'up', moving: false, targetCol: GHOST_START.col, targetRow: GHOST_START.row,
+};
+const GHOST_SPEED = 2.1;
+
+function bfsNextDir(fromRow, fromCol, toRow, toCol) {
+    if (fromRow === toRow && fromCol === toCol) return null;
+    const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+    const parent = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    const queue = [[fromRow, fromCol]];
+    visited[fromRow][fromCol] = true;
+
+    while (queue.length) {
+        const [r, c] = queue.shift();
+        if (r === toRow && c === toCol) break;
+        for (const dir in DIR_VECTORS) {
+            const { dx, dy } = DIR_VECTORS[dir];
+            let nc = c + dx;
+            const nr = r + dy;
+            if (!canGhostMove(nc, nr)) continue;
+            nc = (nc + COLS) % COLS;
+            if (visited[nr][nc]) continue;
+            visited[nr][nc] = true;
+            parent[nr][nc] = [r, c, dir];
+            queue.push([nr, nc]);
+        }
+    }
+
+    if (!visited[toRow][toCol]) return null;
+    let cur = [toRow, toCol];
+    while (true) {
+        const p = parent[cur[0]][cur[1]];
+        if (p[0] === fromRow && p[1] === fromCol) return p[2];
+        cur = p;
+    }
+}
+
+function updateGhost() {
+    if (!ghost.moving) {
+        const dir = bfsNextDir(ghost.row, ghost.col, player.row, player.col);
+        if (dir) startMoveIfPossible(ghost, dir, canGhostMove);
+    }
+
+    if (ghost.moving) {
+        const { dx, dy } = DIR_VECTORS[ghost.dir];
+        ghost.x += dx * GHOST_SPEED;
+        ghost.y += dy * GHOST_SPEED;
+
+        const targetX = ghost.targetCol * TILE_SIZE;
+        const targetY = ghost.targetRow * TILE_SIZE;
+        if (Math.abs(ghost.x - targetX) <= GHOST_SPEED && Math.abs(ghost.y - targetY) <= GHOST_SPEED) {
+            ghost.col = ghost.targetCol;
+            ghost.row = ghost.targetRow;
+            ghost.x = targetX;
+            ghost.y = targetY;
+            ghost.moving = false;
+        }
+    }
+}
+
+function checkGhostCollision() {
+    if (ghost.row === player.row && ghost.col === player.col) {
+        running = false;
+        msgEl.textContent = '💀 CAUGHT! Refresh the page to try again.';
+    }
+}
+
+/* ================================================================
+   ==============  9. DRAW CHARACTERS  ==============================
+   ================================================================ */
+function drawCircleChar(x, y, color, outline) {
+    const cx = x + TILE_SIZE / 2;
+    const cy = y + TILE_SIZE / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, TILE_SIZE / 2 - 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.shadowColor = outline;
+    ctx.shadowBlur = 10;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = outline;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+}
+
+/* ================================================================
+   ==============  10. MAIN LOOP  ===================================
+   ================================================================ */
+let running = true;
+
+function loop() {
+    if (running) {
+        updatePlayer();
+        updateGhost();
+        checkGhostCollision();
+    }
+    drawMap();
+    drawCircleChar(ghost.x, ghost.y, COLORS.ghost, COLORS.ghostOutline);
+    drawCircleChar(player.x, player.y, COLORS.player, COLORS.playerOutline);
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
