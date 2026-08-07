@@ -7,48 +7,297 @@
 <style>
     /* ============================================================
        PAGE STYLE — purely cosmetic, safe to change freely.
+
+       Sidebar layout: title+stats on the left, the maze in the middle
+       (getting essentially the full viewport height -- see
+       resizeCanvas() in the script below), controls+hint on the right.
+       Nothing sits above or below the canvas anymore, which is what
+       lets TILE_SIZE be based on ~100% of window.innerHeight instead
+       of having to leave room for a title bar and a HUD row.
        ============================================================ */
-    body {
+    html, body {
         margin: 0;
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 14px;
-        background: #050014;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden; /* no scrollbars, ever -- resizeCanvas() below is what actually keeps content inside this box */
+    }
+
+    body {
         font-family: 'Courier New', monospace;
         color: #fff;
     }
 
-    h1 {
+    .game-container {
+        display: flex;
+        flex-direction: row;
+        justify-content: center;
+        /* flex-start (not center) is what makes the sidebars' top edge
+           land exactly on the canvas's top edge -- with `center`, the
+           canvas (being much taller than a sidebar's own content) sits
+           vertically centred and its top edge floats partway down the
+           screen, so anything in the sidebar would need extra measuring
+           just to line up with it. Starting every child from the same
+           top edge instead makes that alignment free. */
+        align-items: flex-start;
+        width: 100vw;
+        height: 100vh;
+        background-color: #000;
+        gap: 28px;
+        box-sizing: border-box;
+        padding: 20px 20px 0;
+    }
+
+    .sidebar {
+        display: flex;
+        flex-direction: column;
+        width: 220px;
+        flex: 0 0 220px; /* fixed width, never grows/shrinks -- resizeCanvas() reads this back via getBoundingClientRect() */
+    }
+
+    .sidebar-left {
+        gap: 22px;
+    }
+
+    #gameTitle {
         margin: 0;
         color: #16dbf8;
-        letter-spacing: 4px;
+        letter-spacing: 3px;
         text-shadow: 0 0 14px rgba(22, 219, 248, 0.7);
-        font-size: 22px;
+        font-size: 19px;
+        line-height: 1.4;
     }
 
-    #hud {
+    .stat-row {
         display: flex;
-        gap: 26px;
-        font-size: 15px;
-        letter-spacing: 1px;
-        color: #16dbf8;
+        flex-direction: column;
+        gap: 3px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(22, 219, 248, 0.18);
     }
 
-    #hud span { color: #fff; font-weight: bold; }
+    .stat-label {
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: #7d7d9c;
+    }
+
+    .stat-value {
+        font-size: 26px;
+        font-weight: bold;
+        color: #16dbf8;
+        text-shadow: 0 0 10px rgba(22, 219, 248, 0.6);
+    }
+
+    /* LIVES is heart icons instead of a number -- this keeps it as the
+       one pink accent among the (mostly cyan) stats, just via a glow
+       filter on the images instead of a text-shadow on a digit. */
+    .hearts-row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        min-height: 24px; /* keeps the row's height stable even for one frame at 0 lives, before Game Over's own overlay takes over */
+    }
+
+    .heart-icon {
+        width: 24px;
+        height: 24px;
+        filter: drop-shadow(0 0 4px rgba(255, 47, 224, 0.7));
+    }
+
+    .sidebar-right {
+        justify-content: flex-start;
+        gap: 26px;
+    }
+
+    .button-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .panel-btn {
+        font-family: 'Courier New', monospace;
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 2px;
+        color: #16dbf8;
+        background: rgba(22, 219, 248, 0.08);
+        border: 2px solid #16dbf8;
+        border-radius: 6px;
+        padding: 12px 0;
+        cursor: pointer;
+        transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+    }
+
+    .panel-btn:hover {
+        background: rgba(22, 219, 248, 0.25);
+        box-shadow: 0 0 18px rgba(22, 219, 248, 0.55);
+    }
+
+    .panel-btn:active {
+        transform: scale(0.96);
+    }
+
+    /* RETRY gets its own pink accent to match the Game Over overlay's palette */
+    #retryBtn {
+        color: #ff2fe0;
+        border-color: #ff2fe0;
+        background: rgba(255, 47, 224, 0.08);
+    }
+    #retryBtn:hover {
+        background: rgba(255, 47, 224, 0.25);
+        box-shadow: 0 0 18px rgba(255, 47, 224, 0.55);
+    }
+
+    /* Admin-only Dev Menu trigger -- gold, so it reads as "careful, this
+       opens developer/cheat tools," distinct from the cyan RETRY/PAUSE/
+       SOUND controls and the pink RETRY. Hidden by default in the
+       markup; only shown at all once isAdmin is confirmed (see the
+       check_session.php fetch near the bottom of the script). */
+    .panel-btn-devmenu {
+        color: #ffd700;
+        border-color: #ffd700;
+        background: rgba(255, 215, 0, 0.08);
+    }
+    .panel-btn-devmenu:hover {
+        background: rgba(255, 215, 0, 0.25);
+        box-shadow: 0 0 18px rgba(255, 215, 0, 0.55);
+    }
+
+    /* ---- Dev Menu modal ---- */
+    .dev-menu-overlay {
+        display: none; /* toggled to 'flex' by openDevMenu() / back to 'none' by closeDevMenu() */
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.75);
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+    }
+
+    .dev-menu-panel {
+        width: min(360px, 90vw);
+        background: rgba(10, 0, 20, 0.97);
+        border: 2px solid #ffd700;
+        border-radius: 12px;
+        box-shadow: 0 0 40px rgba(255, 215, 0, 0.35);
+        padding: 20px;
+        font-family: 'Courier New', monospace;
+        color: #fff;
+    }
+
+    .dev-menu-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+    }
+
+    .dev-menu-title {
+        margin: 0;
+        color: #ffd700;
+        font-size: 15px;
+        letter-spacing: 2px;
+        text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+    }
+
+    .dev-menu-close {
+        width: 26px;
+        height: 26px;
+        line-height: 24px;
+        text-align: center;
+        padding: 0;
+        border: 1px solid rgba(255, 215, 0, 0.5);
+        border-radius: 50%;
+        background: transparent;
+        color: #ffd700;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dev-menu-close:hover {
+        background: rgba(255, 215, 0, 0.2);
+        box-shadow: 0 0 12px rgba(255, 215, 0, 0.5);
+    }
+
+    .dev-menu-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    /* Base look for every dev-tool button, rendered dynamically from the
+       DEV_TOOLS array -- same bordered-pill language as the sidebar's
+       .panel-btn, just gold instead of cyan by default. */
+    .dev-tool-btn {
+        width: 100%;
+        font-family: 'Courier New', monospace;
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 1px;
+        color: #ffd700;
+        background: rgba(255, 215, 0, 0.08);
+        border: 2px solid #ffd700;
+        border-radius: 6px;
+        padding: 10px 0;
+        cursor: pointer;
+        transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dev-tool-btn:hover {
+        background: rgba(255, 215, 0, 0.25);
+        box-shadow: 0 0 18px rgba(255, 215, 0, 0.55);
+    }
+    /* A dev tool can mark itself "active" (e.g. God Mode while ON) by
+       returning true from its isActive() -- see renderDevMenu(). Reuses
+       the same green "on" language as the rest of the game. */
+    .dev-tool-btn.dev-tool-active {
+        color: #00ff66;
+        border-color: #00ff66;
+        background: rgba(0, 255, 102, 0.15);
+        box-shadow: 0 0 14px rgba(0, 255, 102, 0.5);
+    }
+    .dev-tool-btn.dev-tool-active:hover {
+        background: rgba(0, 255, 102, 0.3);
+        box-shadow: 0 0 20px rgba(0, 255, 102, 0.65);
+    }
+
+    /* Back-to-menu button now lives at the top of the LEFT sidebar (see
+       markup below) instead of the right-hand button stack, and just
+       reuses the base .panel-btn look -- neon cyan border + dark
+       translucent fill + glow-on-hover -- since that's already exactly
+       the "neon cyan outline, dark background" style asked for. A
+       little less bottom padding than the stacked action buttons so it
+       reads as a compact corner nav link rather than a big primary
+       action. */
+    #backToMenuBtn {
+        padding: 10px 0;
+        font-size: 12px;
+    }
 
     #gameCanvas {
+        display: block; /* canvas is inline by default, which leaves a few px of baseline gap under it -- block removes that */
         background: #000;
         border: 2px solid #16dbf8;
         box-shadow: 0 0 30px rgba(22, 219, 248, 0.35);
         border-radius: 6px;
+        flex-shrink: 0;
+        /* Deliberately NOT width:100vw/height:100vh here -- the canvas's
+           CSS box has to stay locked to its own resolution (COLS*TILE_SIZE
+           x ROWS*TILE_SIZE, set in JS by resizeCanvas()). Stretching the
+           CSS box independently of that resolution would scale the
+           drawing non-uniformly and distort the maze. The flex container
+           above centers it; resizeCanvas() is what makes it fill exactly
+           whichever axis (mostly height, per the sidebar layout) is the
+           tighter fit. */
     }
 
     #msg {
-        min-height: 22px;
-        font-size: 15px;
+        min-height: 20px;
+        font-size: 13px;
         letter-spacing: 1px;
         color: #00ff66;
     }
@@ -56,32 +305,92 @@
     #hint {
         font-size: 12px;
         color: #7d7d9c;
+        line-height: 1.6;
     }
 </style>
 </head>
 <body>
 
-    <h1>PAC-MAN // PROCEDURAL</h1>
-    <div id="hud">DOTS: <span id="dotsLeft">0</span>&nbsp;&nbsp;SCORE: <span id="score">0</span></div>
+<div class="game-container">
+    <aside class="sidebar sidebar-left">
+        <button type="button" id="backToMenuBtn" class="panel-btn">&lt; ALL GAMES</button>
+        <h1 id="gameTitle">PAC-MAN<br>// PROCEDURAL</h1>
+        <div class="stat-row">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-value" id="score">0</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">HIGH SCORE</span>
+            <span class="stat-value" id="highScore">0</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">DOTS</span>
+            <span class="stat-value" id="dotsLeft">0</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">LIVES</span>
+            <!-- Populated with one <img class="heart-icon"> per remaining
+                 life by renderLives() (script below) -- starts empty, the
+                 same initial renderLives() call that runs right after
+                 `lives` is declared fills in the starting 3 hearts. -->
+            <div class="stat-value hearts-row" id="lives"></div>
+        </div>
+    </aside>
+
     <canvas id="gameCanvas"></canvas>
-    <div id="msg"></div>
-    <div id="hint">Arrow keys / WASD to move</div>
+
+    <aside class="sidebar sidebar-right">
+        <div class="button-stack">
+            <button type="button" id="retryBtn" class="panel-btn">RETRY</button>
+            <button type="button" id="pauseBtn" class="panel-btn">PAUSE</button>
+            <button type="button" id="soundBtn" class="panel-btn">SOUND: ON</button>
+            <!-- Hidden by default -- only revealed by JS once isAdmin is
+                 confirmed (see the Dev Menu wiring near the bottom of
+                 the script). Never assume "hidden in HTML" is a real
+                 access control -- it isn't, it's just a UI convenience
+                 for a local testing build. -->
+            <button type="button" id="devMenuBtn" class="panel-btn panel-btn-devmenu" style="display: none;">DEV MENU</button>
+        </div>
+        <div id="msg"></div>
+        <div id="hint">Use Arrow Keys or WASD to move</div>
+    </aside>
+</div>
+
+<!-- Dev Menu modal -- admin-only developer tools. Structurally always
+     present in the DOM (simplest way to keep it a real overlay above
+     everything else) but display:none until openDevMenu() shows it, and
+     only ever opened by the (also admin-gated) #devMenuBtn above. -->
+<div class="dev-menu-overlay" id="devMenuOverlay">
+    <div class="dev-menu-panel">
+        <div class="dev-menu-header">
+            <h3 class="dev-menu-title">DEVELOPER COMMANDS</h3>
+            <button type="button" class="dev-menu-close" id="devMenuCloseBtn" aria-label="Close">&times;</button>
+        </div>
+        <!-- Populated by renderDevMenu() from the DEV_TOOLS array --
+             empty here on purpose, see the script below. -->
+        <div class="dev-menu-actions" id="devMenuActions"></div>
+    </div>
+</div>
 
 <script>
 /* ================================================================
    ==============  1. CONFIG — EDIT THESE FREELY  =================
    ================================================================ */
 
-// Size of one maze tile in pixels. Change this to make the whole
-// board bigger/smaller — everything else scales off this one number.
-const TILE_SIZE = 32;
+// Size of one maze tile in pixels. Used to be a fixed constant; now
+// it's dynamic -- resizeCanvas() (section 3) recalculates it from the
+// window's size every time the page loads or the window resizes, so
+// the whole ROWS x COLS board always fits the screen exactly. This
+// starting value is just what's on screen for the one frame before the
+// first resizeCanvas() call runs.
+let TILE_SIZE = 32;
 
 // Colour palette for the neon-arcade look. Change any of these to
 // re-theme the game without touching the drawing code below.
 const COLORS = {
     background:   '#000000',
-    wallCyan:     '#00eaff',  // neon cyan — one half of the wall dichromy
-    wallLime:     '#bbff00',  // neon lime — the other half
+    // Note: wall colours live in LEVEL1_WALL_COLORS (pink/purple/blue
+    // gradient) instead of here -- see drawMazeWalls().
     pellet:       '#f5edc9',  // cream/yellow pellet
     ghostHouse:   '#ff0055',  // ghost house outline colour
     player:       '#ffe94d',
@@ -103,6 +412,13 @@ const PLAYER_FRAME_URLS = [
     'assets/pacman/heads/dms_pacman_2.png', // frame 2
 ];
 const playerFrameImages = [];
+
+// The dot/pellet image -- just one frame (no walk-cycle), loaded through
+// the same loadImageSet() pipeline as everything else so the render loop
+// waits for it too. The path has a space in it ("power ups") --
+// loadImageSet() already runs every URL through encodeURI() for that.
+const DIAMOND_FRAME_URLS = ['assets/pacman/power ups/diamond_10_score.png'];
+const diamondFrameImages = [];
 
 // Each ghost/enemy gets its own fixed neon colour AND its own matching
 // pre-coloured "calm hater" rabbit art (both walk-cycle frames come from
@@ -171,48 +487,64 @@ function isImageReady(img) {
    1 = Wall
    0 = Empty walkable tile (no pellet)
    2 = Pellet (walkable, has a dot to eat)
-   3 = Ghost House / Door (blocked to the player, ghosts live here)
+   3 = Ghost House (blocked to the player, ghosts live here)
+   4 = Level-exit Door, CLOSED (blocks player AND ghosts, like a wall)
+   5 = Level-exit Door, OPEN (walkable, like a floor tile)
 
-   This 25x25 layout is a "braided" maze: it starts from the same
-   randomised depth-first-backtracker perfect maze as before, but then
-   every tile that would have been a dead end (only 1 open neighbour)
-   gets one extra wall knocked down next to it, chosen at random and
-   mirrored to the opposite side to keep the layout symmetric. Repeated
-   until none are left. That's what turns a tree-shaped maze (lots of
-   dead ends, by definition) into a maze built entirely out of loops
-   and intersections — see verifyNoDeadEnds() below, which checks this
-   exact property at load time. It's still mirrored left<->right like a
-   classic Pac-Man board. Swap in your own 25-wide rows here if you
-   want a different layout — just keep every row the same length, keep
-   the outer ring as 1s (except the tunnel row), and re-run
-   verifyNoDeadEnds() to confirm the swap didn't introduce a dead end.
+   Four door tiles sit in the outer wall ring near each corner (see the
+   DOORS constant in section 8b) -- all four start at value 4 (closed)
+   right here in the array. checkLevelCompletion() flips DOORS.topLeft's
+   tile from 4 to 5 once every pellet is eaten; the other three are
+   reserved for future levels and never open in this one.
+
+   This 25x25 layout is an EASY variant, redesigned from the previous
+   version to reduce difficulty while staying a "braided" maze (still
+   zero dead ends -- see verifyNoDeadEnds() below): three things changed
+   versus the harder layout it replaced --
+     1. Higher loop probability during generation (more openings carved
+        back into the perfect-maze base = more intersections overall).
+     2. An extra, even-higher-probability loop pass restricted to the
+        area right around the player's spawn corner, so there are
+        several genuine 3-4-way junctions within a few tiles of (1,1)
+        -- real escape routes when a ghost gets close early on.
+     3. An explicit OUTER LOOP: the whole ring one tile in from the
+        border (row/col 1 and row/col COLS-2) is fully carved open,
+        giving one continuous lap around the entire board -- the
+        classic Pac-Man "run around the outside" escape route.
+   Net effect measured against the previous layout: 104 intersections
+   vs. 58, 8 vs. 5 within a few tiles of spawn, still 0 dead ends and
+   fully connected. Still mirrored left<->right like a classic Pac-Man
+   board. Swap in your own 25-wide rows here if you want a different
+   layout -- just keep every row the same length, keep the outer ring
+   as 1s (except the tunnel row), and re-run verifyNoDeadEnds() to
+   confirm the swap didn't introduce a dead end.
    ================================================================ */
 const MAZE = [
-  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-  [1,0,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
-  [1,2,1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,2,2,1,2,1],
+  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
+  [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
   [1,2,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1],
-  [1,2,2,2,1,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,1,2,2,2,1],
-  [1,2,1,1,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,1,1,2,1],
-  [1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1],
-  [1,1,1,2,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,2,1,1,1],
-  [1,2,2,2,2,2,1,2,1,2,2,3,3,3,2,2,1,2,1,2,2,2,2,2,1],
-  [0,0,1,1,1,2,1,2,1,2,2,3,3,3,2,2,1,2,1,2,1,1,1,0,0],
-  [1,2,2,2,2,2,1,2,1,2,1,3,3,3,1,2,1,2,1,2,2,2,2,2,1],
-  [1,1,1,1,1,1,1,2,1,2,2,2,1,2,2,2,1,2,1,1,1,1,1,1,1],
-  [1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1],
-  [1,2,1,1,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,1,1,2,1],
-  [1,2,2,2,2,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,2,2,2,2,1],
+  [1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,1,1,1,1,1,1,2,2,2,1,2,2,2,1,1,1,1,1,1,1,2,1],
+  [1,2,2,2,1,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,1,2,2,2,1],
+  [0,0,1,2,1,2,1,2,1,1,2,3,3,3,2,1,1,2,1,2,1,2,1,0,0],
+  [1,2,2,2,1,2,1,2,2,2,2,3,3,3,2,2,2,2,1,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,1,2,1,2,1],
+  [1,2,1,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1,2,1],
+  [1,2,1,1,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,1,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1],
   [1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1],
-  [1,2,2,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,2,2,1],
-  [1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1],
-  [1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,2,2,2,1,2,1,2,1,2,2,2,1,2,1,2,1,2,2,2,1,2,1],
   [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
-  [1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1],
-  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
 ];
 
 // Checks the exact property this maze was built to guarantee: every
@@ -254,6 +586,60 @@ function verifyNoDeadEnds(maze) {
 }
 verifyNoDeadEnds(MAZE);
 
+// ----------------------------------------------------------------
+// LEVEL 2 MAP -- generated with the same pipeline as Level 1 (recursive-
+// backtracker + dead-end braiding + BFS connectivity check), but with a
+// much lower loop probability, which is what makes it "harder": fewer
+// open intersections, longer single-width corridors, tighter turns.
+// Measured against Level 1's easy maze: only 29 real intersections
+// (Level 1 has 104) and 0% isolated wall fragments. Still guaranteed
+// zero dead ends -- see the verifyNoDeadEnds(LEVEL2_MAP) call below --
+// so escaping the ghosts is still purely about outmanoeuvring them, not
+// about accidentally wandering into a trap.
+//
+// Same value scheme as Level 1 (0/1/2/3/4/5), same 3x3 ghost house
+// centred on the grid, same 4 corner doors (closed, value 4) that open
+// once every diamond on THIS level is collected.
+//
+// Wired into gameplay via LEVEL_MAPS / loadLevel() (section 7b) --
+// walking through Level 1's unlocked exit door copies this array's
+// values into the live MAZE, rescans the dot count, and repositions
+// everyone onto it.
+// ----------------------------------------------------------------
+const LEVEL2_MAP = [
+  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
+  [1,0,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1],
+  [1,2,1,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,1,2,1],
+  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,1,2,2,2,1],
+  [1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1],
+  [1,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1,2,1],
+  [1,2,1,1,1,1,1,2,1,2,1,2,2,2,1,2,1,2,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,1,2,2,2,1,3,3,3,1,2,2,2,1,2,2,2,2,2,1],
+  [0,0,1,1,1,2,1,1,1,1,1,3,3,3,1,1,1,1,1,2,1,1,1,0,0],
+  [1,2,2,2,2,2,1,2,2,2,1,3,3,3,1,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,2,2,2,2,1],
+  [1,1,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,1,1],
+  [1,2,2,2,1,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,1,2,1],
+  [1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
+];
+verifyNoDeadEnds(LEVEL2_MAP);
+
+// A pristine copy of the maze exactly as generated, taken before
+// eatPelletAt() ever mutates a single tile. resetGame() (section 10)
+// copies these values back into MAZE to bring every pellet back.
+const MAZE_INITIAL = MAZE.map((row) => row.slice());
+
 const ROWS = MAZE.length;
 const COLS = MAZE[0].length;
 const TUNNEL_ROW = Math.floor(ROWS / 2); // the row with the left/right side portals
@@ -280,16 +666,82 @@ const GHOST_SPAWN_SLOTS = [
    ================================================================ */
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-canvas.width = COLS * TILE_SIZE;
-canvas.height = ROWS * TILE_SIZE;
+// canvas.width/height aren't set here -- resizeCanvas() (defined right
+// below, but not CALLED until the very end of this script, once every
+// other piece of state it touches actually exists) is what sizes the
+// canvas for real, and it's what runs on every window resize after that.
+
+// How many horizontal pixels the two sidebars (+ the gaps around the
+// canvas) eat into window.innerWidth. Measured live via
+// getBoundingClientRect() rather than hardcoding the CSS's 220px
+// sidebar width, so this keeps working even if that width is tweaked
+// later without anyone remembering to update this too.
+function getReservedHorizontalSpace() {
+    const left = document.querySelector('.sidebar-left');
+    const right = document.querySelector('.sidebar-right');
+    const sidebarsWidth = (left ? left.getBoundingClientRect().width : 0)
+                         + (right ? right.getBoundingClientRect().width : 0);
+
+    // .game-container is a row flexbox with a fixed gap between every
+    // adjacent pair of its 3 children (left sidebar, canvas, right
+    // sidebar) -- that's 2 gaps, both outside the canvas's own box.
+    const containerGap = parseFloat(getComputedStyle(document.querySelector('.game-container')).columnGap) || 0;
+    return sidebarsWidth + containerGap * 2;
+}
+
+// Recomputes TILE_SIZE from the current window size so the maze always
+// fills essentially the full viewport height (nothing sits above/below
+// the canvas anymore in the sidebar layout, so there's almost nothing
+// to reserve vertically -- just the sidebars eat into the WIDTH
+// budget), then propagates that new tile size to everything that
+// depends on it: canvas resolution, movement speed (kept proportional,
+// so the game doesn't play slower or faster just because the window
+// changed size), and every character's cached pixel position
+// (re-snapped from its logical row/col -- there's no sane way to
+// preserve a mid-glide fractional offset across a tile-size change).
+function resizeCanvas() {
+    const CANVAS_BORDER = 2;   // matches the CSS `border: 2px solid` on #gameCanvas
+    const SAFETY_MARGIN = 8;   // a few spare px so subpixel rounding can never trigger a scrollbar
+
+    const reservedWidth = getReservedHorizontalSpace() + CANVAS_BORDER * 2 + SAFETY_MARGIN;
+    const reservedHeight = CANVAS_BORDER * 2 + SAFETY_MARGIN; // basically just the canvas's own border now
+
+    const maxTileWidth = (window.innerWidth - reservedWidth) / COLS;
+    const maxTileHeight = (window.innerHeight - reservedHeight) / ROWS;
+    // Floor of 8px keeps a tiny/embedded viewport from collapsing the
+    // board to nothing instead of just going small.
+    TILE_SIZE = Math.max(8, Math.min(maxTileWidth, maxTileHeight));
+
+    canvas.width = COLS * TILE_SIZE;
+    canvas.height = ROWS * TILE_SIZE;
+
+    // Keep movement speed proportional to the new tile size (tiles-per-
+    // second constant, instead of a fixed pixels-per-frame that would
+    // creep on a huge screen and race on a tiny one).
+    PLAYER_SPEED = TILE_SIZE * PLAYER_SPEED_RATIO;
+    GHOST_SPEED = TILE_SIZE * GHOST_SPEED_RATIO;
+
+    // Re-snap every character onto its current tile at the new scale.
+    // (player/ghosts don't exist yet the very first time this function
+    // is DEFINED -- but by the time it's actually CALLED, at the bottom
+    // of the script, they do.)
+    for (const entity of [player, ...ghosts]) {
+        entity.x = entity.col * TILE_SIZE;
+        entity.y = entity.row * TILE_SIZE;
+        entity.targetCol = entity.col;
+        entity.targetRow = entity.row;
+        entity.moving = false;
+    }
+}
 
 /* ================================================================
    ==============  4. COLLISION — canMove(gridX, gridY)  ===========
    ================================================================
    Takes INTEGER tile coordinates (not pixels) and looks the value
-   straight up in the MAZE array. Walls (1) and the ghost house (3)
-   block movement; 0 and 2 are walkable. The tunnel row wraps around
-   left/right instead of being blocked by the edge of the array.
+   straight up in the MAZE array. Walls (1), the ghost house (3), and
+   CLOSED level-exit doors (4) block movement; 0, 2, and OPEN doors (5)
+   are walkable. The tunnel row wraps around left/right instead of
+   being blocked by the edge of the array.
    ================================================================ */
 function canMove(gridX, gridY) {
     if (gridY < 0 || gridY >= ROWS) return false;
@@ -304,13 +756,14 @@ function canMove(gridX, gridY) {
     }
 
     const tile = MAZE[gridY][gx];
-    return tile !== 1 && tile !== 3;
+    return tile !== 1 && tile !== 3 && tile !== 4;
 }
 
-// Same rule, but for ghosts: only real walls (1) block them — the ghost
-// house / door (3) is exactly where they live, so they can pass through
-// it freely. The player-only version above is what actually keeps the
-// player out.
+// Same rule, but for ghosts: real walls (1) and closed doors (4) block
+// them too -- a locked exit keeps the ghosts penned in just as much as
+// the player -- but the ghost house / door (3) is exactly where they
+// live, so they can pass through THAT freely. The player-only version
+// above is what actually keeps the player out of the ghost house.
 function canGhostMove(gridX, gridY) {
     if (gridY < 0 || gridY >= ROWS) return false;
 
@@ -320,7 +773,8 @@ function canGhostMove(gridX, gridY) {
         gx = (gx + COLS) % COLS;
     }
 
-    return MAZE[gridY][gx] !== 1;
+    const tile = MAZE[gridY][gx];
+    return tile !== 1 && tile !== 4;
 }
 
 /* ================================================================
@@ -343,7 +797,9 @@ function drawMap() {
             if (tile === 3) {
                 drawGhostHouseTile(x, y, row, col);
             } else if (tile === 2) {
-                drawPellet(x, y);
+                drawDots(x, y);
+            } else if (tile === 4 || tile === 5) {
+                drawDoorTile(x, y, tile === 5);
             }
             // tile === 0 or 1 -> nothing drawn here (walls are lines, see below)
         }
@@ -353,7 +809,7 @@ function drawMap() {
     // every wall tile, connected on to the centre of each wall neighbour —
     // not boxes, not tile boundaries. A chain of wall tiles reads as one
     // continuous glowing line, like a circuit-board trace.
-    drawWallLines();
+    drawMazeWalls();
     drawGhostHouseOutline();
 }
 
@@ -370,204 +826,113 @@ function tileCenter(row, col) {
 }
 
 // ----------------------------------------------------------------
-// Organic dichromy: instead of a hard per-tile rule (old checkerboard
-// parity), every wall tile gets a continuous "mix" value t in [0, 1]
-// — 0 = pure cyan, 1 = pure lime, anything between = a blended colour.
-// t is NOT random per tile (that would look like noise); it's built by
-// walking the wall network tile-by-tile and slowly sliding t up and
-// down in long runs, so colour only ever changes gradually, and the
-// *length* of each run is randomised. That combination — smooth motion,
-// random run length — is what reads as an organic gradient instead of
-// a flat colour swap.
+// Level 1 wall theme: a single neon pink -> purple -> blue gradient
+// spanning the whole canvas top-to-bottom, applied uniformly to every
+// wall line -- one gradient object, one shared path, reused for every
+// wall segment in the maze, so the whole board reads as one continuous
+// wash rather than each piece being its own separate object.
 // ----------------------------------------------------------------
+const LEVEL1_WALL_COLORS = {
+    pink:   '#FF26D8', // 0% stop -- Neon Pink/Magenta (top)
+    purple: '#8053EC', // 50% stop -- Purple fade (middle)
+    blue:   '#3380FF', // 100% stop -- Neon Blue/Cyan (bottom)
+};
 
-// Small deterministic PRNG (mulberry32) so the colour pattern is
-// randomised in *shape* but identical every time the page loads —
-// same spirit as the seeded maze generation itself.
-function mulberry32(seed) {
-    return function () {
-        seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+// Level 2 wall theme: same repeating-gradient logic as Level 1, just
+// re-coloured -- Neon Cyan <-> Neon Lime instead of Pink <-> Blue. The
+// "mint" middle stop plays the exact same structural role Level 1's
+// "purple" does (the soft transition colour every cycle fades through
+// on its way from one endpoint to the other), just computed as the
+// midpoint between cyan and lime instead of pink and blue.
+const LEVEL2_WALL_COLORS = {
+    cyan: '#00F3FF', // Neon Cyan / Light Blue
+    mint: '#66FF80', // transition -- midpoint between cyan and lime
+    lime: '#CCFF00', // Neon Lime / Yellow-Green
+};
 
-function hexToRgb(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-}
-const WALL_CYAN_RGB = hexToRgb(COLORS.wallCyan);
-const WALL_LIME_RGB = hexToRgb(COLORS.wallLime);
+// Which level's maze/palette is currently active. drawMazeWalls() reads
+// this to pick LEVEL1_WALL_COLORS vs LEVEL2_WALL_COLORS; loadLevel()
+// (section 7b) is what actually advances this once the player exits
+// through Level 1's unlocked door.
+let currentLevel = 1;
 
-// Blend cyan/lime at mix ratio t (0 = cyan, 1 = lime) into a css rgb()
-// string — this is the "colour" half of a gradient stop.
-function mixWallColor(t) {
-    const r = Math.round(WALL_CYAN_RGB.r + (WALL_LIME_RGB.r - WALL_CYAN_RGB.r) * t);
-    const g = Math.round(WALL_CYAN_RGB.g + (WALL_LIME_RGB.g - WALL_CYAN_RGB.g) * t);
-    const b = Math.round(WALL_CYAN_RGB.b + (WALL_LIME_RGB.b - WALL_CYAN_RGB.b) * t);
-    return `rgb(${r}, ${g}, ${b})`;
-}
-
-// Walks every connected wall component with a BREADTH-first traversal
-// (not depth-first — see why below) and assigns each tile a mix value
-// t, advancing through a repeating cycle of four phases:
-//   plateau-cyan (t stays at 0)  ->  fade to lime (t climbs 0..1)  ->
-//   plateau-lime (t stays at 1)  ->  fade to cyan (t falls 1..0)  -> repeat
-// Plateaus last a random 3-7 tiles, fades a random 4-8 tiles (per the
-// spec's ranges), picked fresh every time a phase completes — that's
-// the "random segment length" half of the effect.
-//
-// The colour schedule is driven by each tile's BFS depth (graph
-// distance from the component's start tile), not by raw visit order.
-// That's the key trick for smoothness at wall junctions: it's a basic
-// property of BFS that for any two tiles which actually touch, their
-// depths differ by at most 1 — so if the schedule only takes one step
-// per unit of depth, two touching tiles can never land more than one
-// schedule step apart, no matter how the wall network branches. (A
-// depth-first walk doesn't have this guarantee — two adjacent tiles can
-// end up visited far apart in DFS order whenever a branch is involved,
-// which produces exactly the abrupt jump this effect is trying to avoid.)
-function buildWallColorField() {
-    const rand = mulberry32(777);
-    const randInt = (min, max) => min + Math.floor(rand() * (max - min + 1));
-
-    const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
-    const tField = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-    const NEIGHBORS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-
-    for (let row = 0; row < ROWS; row++) {
-        for (let col = 0; col < COLS; col++) {
-            if (!isWallTile(row, col) || visited[row][col]) continue;
-
-            // BFS this component, recording each tile's depth.
-            const tilesByDepth = [[row, col]];
-            let depth = 0;
-            let frontier = [[row, col]];
-            visited[row][col] = true;
-            const depthOf = new Map([[`${row},${col}`, 0]]);
-            while (frontier.length) {
-                const next = [];
-                for (const [r, c] of frontier) {
-                    for (const [dr, dc] of NEIGHBORS) {
-                        const nr = r + dr, nc = c + dc;
-                        if (isWallTile(nr, nc) && !visited[nr][nc]) {
-                            visited[nr][nc] = true;
-                            depthOf.set(`${nr},${nc}`, depth + 1);
-                            next.push([nr, nc]);
-                        }
-                    }
-                }
-                if (next.length) { depth++; tilesByDepth.push(...next); }
-                frontier = next;
-            }
-            const maxDepth = depth;
-
-            // Walk depths 0..maxDepth once, advancing the colour phase
-            // state machine exactly one step per depth level, and cache
-            // the resulting t per depth.
-            const tByDepth = new Array(maxDepth + 1);
-            let phase = 'plateauCyan';
-            let phaseLen = randInt(3, 7);
-            let phaseStep = 0;
-            for (let d = 0; d <= maxDepth; d++) {
-                if (phaseStep >= phaseLen) {
-                    phaseStep = 0;
-                    if (phase === 'plateauCyan') { phase = 'fadeToLime'; phaseLen = randInt(4, 8); }
-                    else if (phase === 'fadeToLime') { phase = 'plateauLime'; phaseLen = randInt(3, 7); }
-                    else if (phase === 'plateauLime') { phase = 'fadeToCyan'; phaseLen = randInt(4, 8); }
-                    else { phase = 'plateauCyan'; phaseLen = randInt(3, 7); }
-                }
-
-                let t;
-                if (phase === 'plateauCyan') t = 0;
-                else if (phase === 'plateauLime') t = 1;
-                else if (phase === 'fadeToLime') t = phaseStep / phaseLen;
-                else t = 1 - phaseStep / phaseLen;
-
-                tByDepth[d] = t;
-                phaseStep++;
-            }
-
-            // Apply the per-depth colour to every tile at that depth.
-            for (const [r, c] of tilesByDepth) {
-                tField[r][c] = tByDepth[depthOf.get(`${r},${c}`)];
-            }
-        }
-    }
-
-    return tField;
-}
-
-// Computed once — the maze layout never changes at runtime, so there's
-// no reason to re-walk the wall network every frame.
-const wallColorField = buildWallColorField();
-
-// Connected Wall Rendering Algorithm: for every wall tile, look at its
-// centre, then at the centres of its right/down neighbours (checking only
-// those two directions is enough — the left/up connections are the same
-// segments already added from the other tile's point of view, so this
-// avoids drawing every line twice). Any pair of wall tiles that touch get
-// a straight ctx.lineTo() between their centres.
-function drawWallLines() {
+// drawMazeWalls() -- Connected Wall Rendering Algorithm: for every wall
+// tile, look at its centre, then at the centres of its right/down
+// neighbours (checking only those two directions is enough — the
+// left/up connections are the same segments already added from the
+// other tile's point of view, so this avoids drawing every line
+// twice). Any pair of wall tiles that touch get a straight
+// ctx.lineTo() between their centres, all sharing the one canvas-wide
+// gradient below.
+function drawMazeWalls() {
     const segments = [];
 
     for (let row = 0; row < ROWS; row++) {
         for (let col = 0; col < COLS; col++) {
             if (!isWallTile(row, col)) continue;
             const center = tileCenter(row, col);
-            const t1 = wallColorField[row][col];
 
             if (isWallTile(row, col + 1)) {
                 const n = tileCenter(row, col + 1);
-                segments.push({ x1: center.x, y1: center.y, x2: n.x, y2: n.y, t1, t2: wallColorField[row][col + 1] });
+                segments.push([center.x, center.y, n.x, n.y]);
             }
             if (isWallTile(row + 1, col)) {
                 const n2 = tileCenter(row + 1, col);
-                segments.push({ x1: center.x, y1: center.y, x2: n2.x, y2: n2.y, t1, t2: wallColorField[row + 1][col] });
+                segments.push([center.x, center.y, n2.x, n2.y]);
             }
         }
     }
 
-    strokeWallSegments(segments);
-}
-
-// Neon glow style: every single segment gets its own
-// ctx.createLinearGradient(x1, y1, x2, y2) running from the mixed
-// cyan/lime colour at its start tile to the mixed colour at its end
-// tile — since neighbouring tiles almost always have near-identical t
-// values (see buildWallColorField above), most gradients are barely
-// visible as a "transition" and just read as a smooth, continuously
-// flowing colour along the whole chain; the visible fades only show up
-// exactly where the schedule is in a fadeToLime/fadeToCyan phase.
-// shadowColor is the blend at the segment's midpoint, so the glow
-// itself tracks the same colour instead of a single fixed hue.
-function strokeWallSegments(segments) {
     if (!segments.length) return;
 
-    const LINE_WIDTH = 5;
-    const GLOW_BLUR = 15;
+    // ---- Dynamic Level Styling Switch ----
+    // Same [colorA, transition, colorB, transition] repeating structure
+    // for every level -- only which three actual colours get plugged in
+    // changes. Level 1: Pink -> Purple -> Blue. Level 2: Cyan -> Mint ->
+    // Lime. Adding a Level 3 later is just another branch here (or a
+    // small currentLevel -> palette lookup table, once there are enough
+    // levels to make that worth it).
+    const activeColors = currentLevel === 2
+        ? [LEVEL2_WALL_COLORS.cyan, LEVEL2_WALL_COLORS.mint, LEVEL2_WALL_COLORS.lime]
+        : [LEVEL1_WALL_COLORS.pink, LEVEL1_WALL_COLORS.purple, LEVEL1_WALL_COLORS.blue];
+    const [colorA, colorMid, colorB] = activeColors;
 
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = LINE_WIDTH;
+    // ---- Global Gradient Instance (created once, before the draw loop) ----
+    // Still one diagonal gradient (top-left -> bottom-right) across the
+    // whole canvas, but instead of a single colorA->mid->colorB sweep,
+    // the [A, mid, B, mid] pattern repeats many times along that same
+    // diagonal -- one full cycle every CYCLE_LENGTH_TILES tiles, so the
+    // wave stays dense and synthwave-y instead of one slow fade
+    // end-to-end. Stop positions are computed from TILE_SIZE/canvas size
+    // rather than hardcoded, so this stays correct across any resize.
+    const CYCLE_LENGTH_TILES = 3; // one A->mid->B->mid->A cycle spans ~this many tiles (aim for the 2-4 range)
+    const diagonalLength = Math.hypot(canvas.width, canvas.height);
+    const cycleLengthPx = TILE_SIZE * CYCLE_LENGTH_TILES;
+    const cycleCount = Math.max(1, Math.round(diagonalLength / cycleLengthPx));
 
-    for (const { x1, y1, x2, y2, t1, t2 } of segments) {
-        const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
-        gradient.addColorStop(0, mixWallColor(t1));
-        gradient.addColorStop(1, mixWallColor(t2));
-
-        ctx.strokeStyle = gradient;
-        ctx.shadowColor = mixWallColor((t1 + t2) / 2);
-        ctx.shadowBlur = GLOW_BLUR;
-
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
+    const wallGradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    const CYCLE_PATTERN = [colorA, colorMid, colorB, colorMid];
+    const totalStops = cycleCount * CYCLE_PATTERN.length + 1; // +1 closes the very last cycle back on colorA at offset 1
+    for (let i = 0; i < totalStops; i++) {
+        wallGradient.addColorStop(i / (totalStops - 1), CYCLE_PATTERN[i % CYCLE_PATTERN.length]);
     }
 
+    // ---- Stroke style + glow, set ONCE for the whole batch ----
+    ctx.save();
+    ctx.strokeStyle = wallGradient;
+    ctx.shadowColor = colorMid;
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // ---- Single batch: every segment in ONE path, ONE stroke() ----
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of segments) {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -576,8 +941,9 @@ function isGhostHouseTile(row, col) {
     return MAZE[row][col] === 3;
 }
 
-// Same edge-tracing technique as drawWallLines(), just for the ghost
-// house block so it still reads as an enclosed room.
+// A boundary-edge-tracing pass (distinct from drawMazeWalls()'s
+// centre-to-centre line network), just for the ghost house block so it
+// still reads as an enclosed room.
 function drawGhostHouseOutline() {
     const edges = [];
     for (let row = 0; row < ROWS; row++) {
@@ -630,18 +996,90 @@ function drawGhostHouseTile(x, y, row, col) {
     }
 }
 
-// Small square pellet (instead of a circle) — matches the cream-coloured
-// square dots in the reference art.
-function drawPellet(x, y) {
-    const size = 6;
-    const px = x + TILE_SIZE / 2 - size / 2;
-    const py = y + TILE_SIZE / 2 - size / 2;
+// Level-exit door tile (value 4 closed / 5 open) -- a deliberately
+// different look from every other tile type, so a door always reads as
+// "a gate," not just another wall or floor:
+//  - CLOSED: dark violet fill behind a few vertical neon-purple bars,
+//    like a locked cell gate -- matches canMove()/canGhostMove() both
+//    treating it as solid.
+//  - OPEN: pulsing green glow fill + a small outward chevron, no bars
+//    -- reads as "walk through here." The pulse is just
+//    Math.sin(Date.now()/250); purely cosmetic, not tied to deltaMs,
+//    so it doesn't need any extra state threaded in from the game loop.
+function drawDoorTile(x, y, isOpen) {
+    const cx = x + TILE_SIZE / 2;
+    const cy = y + TILE_SIZE / 2;
+
     ctx.save();
-    ctx.fillStyle = COLORS.pellet;
-    ctx.shadowColor = COLORS.pellet;
-    ctx.shadowBlur = 4;
-    ctx.fillRect(px, py, size, size);
+    if (isOpen) {
+        const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 250); // oscillates 0..1
+        ctx.fillStyle = `rgba(0, 255, 102, ${0.15 + 0.15 * pulse})`;
+        ctx.shadowColor = '#00ff66';
+        ctx.shadowBlur = 14 + 10 * pulse;
+        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+        ctx.strokeStyle = '#00ff66';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, cy + 3);
+        ctx.lineTo(cx, cy - 5);
+        ctx.lineTo(cx + 5, cy + 3);
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = 'rgba(20, 0, 20, 0.9)';
+        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+
+        ctx.strokeStyle = '#b026ff';
+        ctx.shadowColor = '#b026ff';
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 2;
+        const barCount = 4;
+        for (let i = 0; i < barCount; i++) {
+            const barX = x + ((i + 0.5) / barCount) * TILE_SIZE;
+            ctx.beginPath();
+            ctx.moveTo(barX, y + 2);
+            ctx.lineTo(barX, y + TILE_SIZE - 2);
+            ctx.stroke();
+        }
+    }
     ctx.restore();
+}
+
+// drawDots(x, y) — draws the diamond icon centred on tile (x, y) (top-left
+// pixel of that tile, same convention every other per-tile draw call in
+// this file uses). Sized as a fraction of TILE_SIZE rather than a fixed
+// pixel count, so it scales correctly on resize the same way the rest of
+// the board does. Falls back to the old small glowing square if the
+// image never finished loading (same defensive pattern already used for
+// the player/ghost sprites via isImageReady) -- a bad asset path
+// degrades gracefully instead of drawing nothing.
+function drawDots(x, y) {
+    const diamondImg = diamondFrameImages[0];
+    if (!isImageReady(diamondImg)) {
+        const size = 6;
+        const px = x + TILE_SIZE / 2 - size / 2;
+        const py = y + TILE_SIZE / 2 - size / 2;
+        ctx.save();
+        ctx.fillStyle = COLORS.pellet;
+        ctx.shadowColor = COLORS.pellet;
+        ctx.shadowBlur = 4;
+        ctx.fillRect(px, py, size, size);
+        ctx.restore();
+        return;
+    }
+
+    // 90% of the tile -- near-full-tile scale, easy to retune by just
+    // changing this one multiplier. offsetX/offsetY are exactly
+    // (tileSize - diamondSize) / 2 -- centres it regardless of how big
+    // diamondSize is, so bumping this up doesn't need any other math to
+    // change, and keeps it clear of the wall lines running through the
+    // tile's edges no matter how large the diamond gets.
+    const diamondSize = TILE_SIZE * 0.9; // ~29px at the original TILE_SIZE=32 baseline
+    const offsetX = (TILE_SIZE - diamondSize) / 2;
+    const offsetY = (TILE_SIZE - diamondSize) / 2;
+    ctx.drawImage(diamondImg, x + offsetX, y + offsetY, diamondSize, diamondSize);
 }
 
 /* ================================================================
@@ -672,20 +1110,31 @@ const player = {
     animTimer: 0,  // ms accumulated toward the next frame swap
 };
 
-const PLAYER_SPEED = 3; // pixels per frame while gliding between tiles
+// Speed while gliding between tiles, expressed as a fraction of
+// TILE_SIZE (calibrated against the original 32px tile: 3/32 of a tile
+// per frame) rather than a fixed pixel count -- resizeCanvas() uses the
+// ratio to recompute the actual pixel speed every time TILE_SIZE
+// changes, so movement always covers the same fraction of the board
+// per second no matter how big the tiles are on screen.
+const PLAYER_SPEED_RATIO = 3 / 32;
+let PLAYER_SPEED = TILE_SIZE * PLAYER_SPEED_RATIO; // pixels per frame while gliding between tiles -- kept in sync by resizeCanvas()
 
 const KEY_MAP = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     w: 'up', s: 'down', a: 'left', d: 'right',
 };
 
-document.addEventListener('keydown', (e) => {
+// Named (not inline/anonymous) so handleBackToMenu() below can actually
+// remove it with removeEventListener on the way out.
+function handlePlayerKeydown(e) {
+    if (isCountingDown) return; // no input accepted until the countdown finishes
     const dir = KEY_MAP[e.key];
     if (dir) {
         player.nextDir = dir;
         e.preventDefault();
     }
-});
+}
+document.addEventListener('keydown', handlePlayerKeydown);
 
 function startMoveIfPossible(entity, dir, moveCheck) {
     if (!dir) return false;
@@ -740,6 +1189,7 @@ function updatePlayer() {
             player.y = targetY;
             player.moving = false;
             eatPelletAt(player.row, player.col);
+            checkPortalCollision(player.row, player.col);
         }
     }
 }
@@ -749,16 +1199,44 @@ function updatePlayer() {
    ================================================================ */
 let dotsLeft = 0;
 let score = 0;
+let highScore = 0; // session-only bragging rights -- see drawGameOver()
+const STARTING_LIVES = 3;
+let lives = STARTING_LIVES;
 for (let row = 0; row < ROWS; row++) {
     for (let col = 0; col < COLS; col++) {
         if (MAZE[row][col] === 2) dotsLeft++;
     }
 }
+const TOTAL_DOTS = dotsLeft; // Level 1's dot count specifically -- resetGame() (a full restart back to Level 1) restores the HUD from this without re-scanning the maze
+let levelTotalDots = TOTAL_DOTS; // the CURRENT level's dot count -- loadLevel() updates this on every level swap; manageEnemySpawns() reads this (not TOTAL_DOTS) for dots-eaten-based ghost release
 
 const dotsLeftEl = document.getElementById('dotsLeft');
 const scoreEl = document.getElementById('score');
+const highScoreEl = document.getElementById('highScore');
+const livesEl = document.getElementById('lives'); // container div -- renderLives() fills it with heart <img>s
 const msgEl = document.getElementById('msg');
 dotsLeftEl.textContent = dotsLeft;
+
+const HEART_ICON_URL = 'assets/pacman/power ups/heart.png'; // the path has a space in it -- encodeURI() below handles that
+
+// Rebuilds the LIVES row so it shows exactly `lives` heart icons side by
+// side. Called once here at load, and again wherever `lives` changes
+// (loseLife() and resetGame()) -- always renders from scratch rather
+// than trying to add/remove a single icon, since it's only ever a
+// handful of tiny <img>s and "rebuild from the current count" can never
+// drift out of sync with the actual value the way an incremental
+// add/remove could.
+function renderLives() {
+    livesEl.innerHTML = '';
+    for (let i = 0; i < lives; i++) {
+        const heart = document.createElement('img');
+        heart.src = encodeURI(HEART_ICON_URL);
+        heart.alt = 'life';
+        heart.className = 'heart-icon';
+        livesEl.appendChild(heart);
+    }
+}
+renderLives();
 
 function eatPelletAt(row, col) {
     if (MAZE[row][col] === 2) {
@@ -767,11 +1245,125 @@ function eatPelletAt(row, col) {
         score += 10;
         dotsLeftEl.textContent = dotsLeft;
         scoreEl.textContent = score;
-        if (dotsLeft === 0) {
-            running = false;
-            msgEl.textContent = '🎉 CLEARED! Refresh the page to play again.';
+        if (score > highScore) {
+            highScore = score;
+            highScoreEl.textContent = highScore;
+        }
+        checkLevelCompletion();
+    }
+}
+
+/* ================================================================
+   ==============  7b. LEVEL EXIT — doors & level clearance  =========
+   ================================================================
+   Four door tiles sit in the outer wall ring, one near each corner
+   (see the value-4/5 legend at the top of section 2). All four start
+   closed. Once every pellet is eaten, the TOP-LEFT one opens; walking
+   onto it triggers an immediate, seamless swap to the next level's map
+   (see loadLevel() below) -- no reload, no lasting freeze. The other
+   three doors are laid down on every level's map but never open; they
+   exist for a possible future exit-choice mechanic, not level 1->2->3
+   progression.
+   ================================================================ */
+const DOORS = {
+    topLeft:     { row: 0,        col: 2 },
+    topRight:    { row: 0,        col: COLS - 3 },
+    bottomLeft:  { row: ROWS - 1, col: 2 },
+    bottomRight: { row: ROWS - 1, col: COLS - 3 },
+};
+
+let exitUnlocked = false;   // true once DOORS.topLeft has been flipped from closed (4) to open (5)
+let levelCompleted = false; // true only once the player reaches an open door with NO further level data to load (see loadLevel()'s fallback branch) -- that's the one case that still freezes the loop
+
+// Every level's pristine map data, keyed by level number. MAZE_INITIAL
+// is Level 1's untouched snapshot (see just above); LEVEL2_MAP is never
+// mutated by gameplay (eatPelletAt()/devClearAllDots() only ever write
+// into the live MAZE array), so it doubles as its own pristine snapshot
+// -- no separate LEVEL2_INITIAL needed. Adding Level 3 later is just
+// another entry here.
+const LEVEL_MAPS = {
+    1: MAZE_INITIAL,
+    2: LEVEL2_MAP,
+};
+
+// Called every time a pellet is eaten (see eatPelletAt above). Once
+// dotsLeft hits 0 for the first time, opens the top-left door and posts
+// a lightweight sidebar notice -- gameplay keeps running, this doesn't
+// freeze or transition anything by itself (that only happens once the
+// player actually walks onto the open door tile -- see
+// checkPortalCollision() below).
+function checkLevelCompletion() {
+    if (exitUnlocked || dotsLeft !== 0) return;
+    exitUnlocked = true;
+    MAZE[DOORS.topLeft.row][DOORS.topLeft.col] = 5; // closed -> open
+    msgEl.textContent = '🚪 EXIT UNLOCKED!';
+}
+
+// Called every time the player finishes a move (see updatePlayer
+// above) with their landing tile's (row, col). Only the top-left door
+// is ever checked against, since it's the only one that can be open
+// right now. This is the actual portal trigger: stepping onto that
+// open tile immediately loads the next level, with no freeze in
+// between -- exitUnlocked flips back to false as part of that (see
+// loadLevel()), so the fresh door on the new map can't re-trigger this
+// on the very next frame even though the player is technically still
+// standing on a door-shaped tile.
+function checkPortalCollision(row, col) {
+    if (!exitUnlocked || levelCompleted) return;
+    if (row === DOORS.topLeft.row && col === DOORS.topLeft.col) {
+        loadLevel(currentLevel + 1);
+    }
+}
+
+// The actual level transition. Swaps the live MAZE for the target
+// level's map (same "copy values into the const array" trick
+// resetGame() already uses for MAZE_INITIAL -- MAZE itself stays the
+// same object, ROWS/COLS/TUNNEL_ROW/GHOST_HOUSE_MID/HOUSE_EXIT_TILE all
+// stay valid since every level is the same 25x25 shape with its ghost
+// house and tunnel row in the same place), rescans the new dot count,
+// re-arms the door for THIS level, and repositions the player + every
+// ghost via the same respawnPositions() a life loss already uses --
+// which also restarts their release timers and plays the 3-2-1-GO!
+// countdown, so the swap reads as an intentional "new level" beat
+// rather than a jarring instant teleport. Score and lives are never
+// touched here, and the requestAnimationFrame loop never stops -- only
+// the fallback branch (no map data for that level yet) freezes play,
+// same as the old placeholder used to.
+function loadLevel(levelNumber) {
+    const nextMap = LEVEL_MAPS[levelNumber];
+    if (!nextMap) {
+        // Nothing built past this level yet -- fall back to the frozen
+        // "completed" overlay instead of crashing. This is the exact
+        // seam a real Level 3 map plugs into later: just add it to
+        // LEVEL_MAPS above and this branch stops being reachable.
+        levelCompleted = true;
+        running = false;
+        return;
+    }
+
+    currentLevel = levelNumber;
+
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            MAZE[r][c] = nextMap[r][c];
         }
     }
+
+    levelTotalDots = 0;
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (MAZE[r][c] === 2) levelTotalDots++;
+        }
+    }
+    dotsLeft = levelTotalDots;
+    dotsLeftEl.textContent = dotsLeft;
+
+    exitUnlocked = false;
+    levelCompleted = false;
+    running = true;
+
+    respawnPositions(); // player + every ghost back to their spawn tiles, release timers reset, 3-2-1-GO! countdown restarted
+    msgEl.textContent = `LEVEL ${currentLevel}!`;
 }
 
 /* ================================================================
@@ -811,6 +1403,31 @@ const SCATTER_CORNERS = [
     nearestGhostWalkableTile(ROWS - 1, COLS - 1),
 ];
 
+// Where an EXITING ghost walks toward to leave the house -- a real
+// corridor tile just outside it, found the same way as the scatter
+// corners above (nearestGhostWalkableTile starting from a point 2 rows
+// above the house's centre, which is almost always a wall itself, so
+// this expands outward until it lands on an actual open tile). Computed
+// once, from the maze layout, instead of hardcoding a specific tile --
+// stays correct even if MAZE gets redesigned later.
+const HOUSE_EXIT_TILE = nearestGhostWalkableTile(GHOST_HOUSE_MID - 2, GHOST_HOUSE_MID);
+
+// Staggered release, one config entry per GHOST_DEFS index (so index 0
+// = Red, 1 = Cyan, 2 = Pink, 3 = Yellow -- see GHOST_DEFS above).
+// Ghosts 1 & 2 (Red, Cyan) release the instant the countdown ends
+// (delayMs 0 is always <= the release clock, so they're checked ready
+// on the very first non-countdown frame). Ghost 3 (Pink) releases after
+// 6s OR 30 eaten dots, whichever comes first; ghost 4 (Yellow) after
+// 13.5s OR 60 dots -- both a timer AND a dot-count condition, exactly
+// like the classic arcade's release rules, so a player who avoids
+// pellets doesn't delay the ghosts forever.
+const GHOST_RELEASE_CONFIG = [
+    { delayMs: 0,     dotThreshold: null }, // Red    -- immediate
+    { delayMs: 0,     dotThreshold: null }, // Cyan   -- immediate
+    { delayMs: 6000,  dotThreshold: 30 },   // Pink   -- mid delay
+    { delayMs: 13500, dotThreshold: 60 },   // Yellow -- late delay
+];
+
 // One ghost object per entry in GHOST_DEFS, each spawned at its own
 // slot inside the ghost house and carrying its own colour, personality,
 // scatter corner, frame images and portal cooldown, so the four enemies
@@ -821,6 +1438,7 @@ const ghosts = GHOST_DEFS.map((def, i) => {
         col: slot.col, row: slot.row,
         x: slot.col * TILE_SIZE, y: slot.row * TILE_SIZE,
         dir: 'up', moving: false, targetCol: slot.col, targetRow: slot.row,
+        spawnCol: slot.col, spawnRow: slot.row, // remembered so resetGame() can send it back home
         usedPortal: false,
         animFrame: 0,  // which of frameImages[] is currently showing
         animTimer: 0,  // ms accumulated toward the next frame swap
@@ -835,9 +1453,15 @@ const ghosts = GHOST_DEFS.map((def, i) => {
         targetOffsetRow: 0,
         targetOffsetCol: 0,
         targetRefreshTimer: 0,
+        // Staggered release state -- see manageEnemySpawns() / updateOneGhost().
+        releaseState: 'WAITING', // 'WAITING' | 'EXITING' | 'ACTIVE'
+        releaseDelayMs: GHOST_RELEASE_CONFIG[i].delayMs,
+        releaseDotThreshold: GHOST_RELEASE_CONFIG[i].dotThreshold,
     };
 });
-const GHOST_SPEED = 2.1;
+// Same tile-size-proportional treatment as PLAYER_SPEED_RATIO above.
+const GHOST_SPEED_RATIO = 2.1 / 32;
+let GHOST_SPEED = TILE_SIZE * GHOST_SPEED_RATIO; // kept in sync by resizeCanvas()
 
 // How many tiles a ghost is forced to keep walking straight right after
 // using a tunnel, before the AI is allowed to redirect it again. Stops
@@ -939,6 +1563,10 @@ function getScareTarget(g) {
 }
 
 function getTileTarget(g) {
+    // Still leaving the house -- head straight for the exit, ignore
+    // personality/scatter entirely until the ghost has actually left.
+    if (g.releaseState === 'EXITING') return HOUSE_EXIT_TILE;
+
     if (ghostMode === 'scatter') return g.scatterCorner;
 
     switch (g.personality) {
@@ -1113,6 +1741,12 @@ function findNextMove(ghost, targetRow, targetCol) {
 // Runs the movement/AI step for a single ghost. Called once per ghost,
 // every frame, from updateGhosts() below.
 function updateOneGhost(g) {
+    // Still caged -- no movement, no pathfinding at all. drawGhostBouncePosition()
+    // (section 9) gives it a small idle bob purely at render time; the
+    // logical row/col here never changes until manageEnemySpawns() flips
+    // this to 'EXITING'.
+    if (g.releaseState === 'WAITING') return;
+
     if (!g.moving) {
         // AI direction override: for a couple of tiles right after a
         // teleport, skip the pathfinder entirely and just keep walking
@@ -1128,7 +1762,10 @@ function updateOneGhost(g) {
         } else {
             g.portalCooldown = 0; // forced move wasn't possible (e.g. wall) -> let the AI decide
             const rawTarget = getTileTarget(g);
-            const target = getApproximateTarget(g, rawTarget);
+            // EXITING ghosts beeline straight for the door -- the random
+            // wobble from getApproximateTarget() would risk sending them
+            // back into a house wall instead of out through the gap.
+            const target = (g.releaseState === 'EXITING') ? rawTarget : getApproximateTarget(g, rawTarget);
             const dir = findNextMove(g, target.row, target.col);
             if (dir) startMoveIfPossible(g, dir, canGhostMove);
         }
@@ -1164,6 +1801,34 @@ function updateOneGhost(g) {
                 g.portalCooldown = PORTAL_ESCAPE_TILES;
                 g.usedPortal = false;
             }
+            // Finished leaving the house -- once it's standing on a tile
+            // that isn't part of the 3x3 block anymore, hand it over to
+            // normal personality-driven AI.
+            if (g.releaseState === 'EXITING' && !isGhostHouseTile(g.row, g.col)) {
+                g.releaseState = 'ACTIVE';
+            }
+        }
+    }
+}
+
+// Counts down every WAITING ghost's release clock/dot threshold and
+// flips it to 'EXITING' the moment either condition is met -- see
+// GHOST_RELEASE_CONFIG for the actual numbers per ghost. Runs once per
+// frame from the main loop, only while the game is actually playing
+// (same gating as updateGhostMode/updateGhosts -- see loop() below).
+let enemyReleaseClock = 0; // ms since the countdown finished (GO!) -- reset in respawnPositions()
+
+function manageEnemySpawns(deltaMs) {
+    enemyReleaseClock += deltaMs;
+    const dotsEatenCount = levelTotalDots - dotsLeft;
+
+    for (const g of ghosts) {
+        if (g.releaseState !== 'WAITING') continue;
+
+        const timeReady = enemyReleaseClock >= g.releaseDelayMs;
+        const dotsReady = g.releaseDotThreshold !== null && dotsEatenCount >= g.releaseDotThreshold;
+        if (timeReady || dotsReady) {
+            g.releaseState = 'EXITING';
         }
     }
 }
@@ -1173,12 +1838,69 @@ function updateGhosts() {
 }
 
 function checkGhostCollision() {
+    if (isGodMode) return; // admin cheat -- ignore collisions entirely, no life lost
     for (const g of ghosts) {
         if (g.row === player.row && g.col === player.col) {
-            running = false;
-            msgEl.textContent = '💀 CAUGHT! Refresh the page to try again.';
+            loseLife();
             return;
         }
+    }
+}
+
+// Puts the player and every ghost back on their own starting tile with
+// clean movement/AI state -- but leaves the maze, pellets, and score
+// untouched. Used both by a mid-run life loss (respawn in place) and by
+// resetGame() (as the "reposition everyone" half of a full restart).
+function respawnPositions() {
+    player.col = PLAYER_START.col;
+    player.row = PLAYER_START.row;
+    player.x = PLAYER_START.col * TILE_SIZE;
+    player.y = PLAYER_START.row * TILE_SIZE;
+    player.dir = null;
+    player.nextDir = null;
+    player.moving = false;
+    player.animFrame = 0;
+    player.animTimer = 0;
+
+    for (const g of ghosts) {
+        g.col = g.spawnCol;
+        g.row = g.spawnRow;
+        g.x = g.spawnCol * TILE_SIZE;
+        g.y = g.spawnRow * TILE_SIZE;
+        g.dir = 'up';
+        g.moving = false;
+        g.targetCol = g.spawnCol;
+        g.targetRow = g.spawnRow;
+        g.usedPortal = false;
+        g.portalCooldown = 0;
+        g.animFrame = 0;
+        g.animTimer = 0;
+        rollNewTargetOffset(g); // fresh wobble instead of carrying over the old one
+        g.releaseState = 'WAITING'; // back in the cage -- manageEnemySpawns() releases it again on its own schedule
+    }
+    ghostMode = 'chase';
+    ghostModeTimer = 0;
+    enemyReleaseClock = 0; // release timers restart from zero too
+
+    startCountdown(); // freeze everyone right where they just landed until the 3-2-1-GO! finishes
+}
+
+// Called whenever a ghost catches the player. Loses one life; if any
+// remain, just respawns everyone in place and play continues right
+// away. Only once lives run out does this become an actual Game Over.
+function loseLife() {
+    lives--;
+    renderLives();
+
+    if (lives <= 0) {
+        if (score > highScore) {
+            highScore = score;
+            highScoreEl.textContent = highScore;
+        }
+        running = false;
+        isGameOver = true; // stops updates AND tells the render loop to draw the Game Over overlay
+    } else {
+        respawnPositions();
     }
 }
 
@@ -1221,10 +1943,9 @@ function drawCircleChar(x, y, color, outline) {
     ctx.shadowBlur = 0;
 }
 
-// The head sprites face RIGHT in the source image, so "right" needs no
-// transform at all — every other direction is just a rotate/flip around
-// the sprite's own centre before drawImage() runs. Shared by both
-// characters since both head sets use the same default facing.
+// The PLAYER's "dms" head sprites face RIGHT in the source image, so
+// "right" needs no transform at all -- every other direction is just a
+// rotate/flip around the sprite's own centre before drawImage() runs.
 function facingTransform(dir) {
     switch (dir) {
         case 'left':  return { scaleX: -1, scaleY: 1, rotate: 0 };
@@ -1234,12 +1955,32 @@ function facingTransform(dir) {
     }
 }
 
+// The GHOSTS' "calm hater" rabbit sprites face LEFT in the source
+// image, and -- unlike the player's head sprites -- they're a whole
+// upright rabbit body, not a symmetric-enough icon to rotate 90°
+// without reading as "tipped over." So vertical movement (dy !== 0)
+// gets NO transform at all -- draw upright, identity matrix, full
+// stop. Horizontal flip is the only transform this ever applies, and
+// only for 'right' (the sprite already faces left, so that's the one
+// direction that needs mirroring); 'left', 'up', and 'down' all draw
+// exactly as the source art looks.
+function ghostFacingTransform(dir) {
+    if (dir === 'right') return { scaleX: -1, scaleY: 1, rotate: 0 }; // mirror-flip, moving right
+    return { scaleX: 1, scaleY: 1, rotate: 0 }; // 'left', 'up', 'down', and idle -- draw upright, as-is
+}
+
 // Draws a character as whichever of its two loaded frames is currently
 // active (see updateCharacterAnimation()), facing the direction it's
 // moving. Falls back to the plain neon circle if a sprite never
 // finished loading, so a bad asset path degrades gracefully instead of
-// drawing nothing. fillColor/glowColor are only used for that fallback.
-function drawCharacterSprite(entity, frameImages, fillColor, glowColor) {
+// drawing nothing. fillColor/glowColor are only used for that fallback
+// (and for the glow, which -- like the frame animation toggle above it
+// -- is untouched by the flip: it's applied after the mirroring
+// transform, so it still glows the same regardless of which way the
+// sprite ends up facing). getTransform defaults to facingTransform
+// (the player's mapping) but callers pass ghostFacingTransform for the
+// four enemies, since their source art faces the opposite direction.
+function drawCharacterSprite(entity, frameImages, fillColor, glowColor, getTransform = facingTransform) {
     const frameImg = frameImages[entity.animFrame];
     if (!isImageReady(frameImg)) {
         drawCircleChar(entity.x, entity.y, fillColor, glowColor);
@@ -1249,7 +1990,7 @@ function drawCharacterSprite(entity, frameImages, fillColor, glowColor) {
     const cx = entity.x + TILE_SIZE / 2;
     const cy = entity.y + TILE_SIZE / 2;
     const SPRITE_SIZE = TILE_SIZE * 1.25; // a touch larger than the tile so the head reads clearly
-    const { scaleX, scaleY, rotate } = facingTransform(entity.dir);
+    const { scaleX, scaleY, rotate } = getTransform(entity.dir);
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -1261,11 +2002,262 @@ function drawCharacterSprite(entity, frameImages, fillColor, glowColor) {
     ctx.restore();
 }
 
+// Pulsing gold aura drawn behind the player, ONLY while God Mode is on
+// -- a no-op otherwise. Fast pulse (Date.now()/150, versus the door's
+// slower Date.now()/250) so it reads as "blinking cheat indicator"
+// rather than the calmer glow used for the unlocked exit door.
+function drawGodModeAura(entity) {
+    if (!isGodMode) return;
+
+    const cx = entity.x + TILE_SIZE / 2;
+    const cy = entity.y + TILE_SIZE / 2;
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 150); // oscillates 0..1
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, TILE_SIZE * 0.75, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 215, 0, ${0.15 + 0.15 * pulse})`;
+    ctx.shadowColor = '#ffd700';
+    ctx.shadowBlur = 20 + 15 * pulse;
+    ctx.fill();
+    ctx.restore();
+}
+
+// Returns what to actually pass to drawCharacterSprite() for a ghost:
+// itself, unchanged, UNLESS it's still WAITING in the house, in which
+// case a shallow copy with a small sine-wave Y offset is returned
+// instead. This never touches the ghost's real x/y/row/col -- the
+// bounce is purely a rendering detail, so it can't drift the ghost off
+// its spawn tile or interfere with collision/pathfinding in any way.
+// Each ghost's spawnCol offsets the phase a little so all four don't
+// bob in perfect unison.
+function getGhostDrawPosition(g) {
+    if (g.releaseState !== 'WAITING') return g;
+    const bounce = Math.sin(Date.now() / 200 + g.spawnCol) * 4; // +/- 4px
+    return Object.assign({}, g, { y: g.y + bounce });
+}
+
+/* ================================================================
+   ==============  9b. GAME OVER & RESET  ===========================
+   ================================================================
+   Everything to do with the Game Over overlay and getting back to a
+   fresh run. The RETRY control itself is now the real #retryBtn in the
+   right sidebar (see the button wiring near the bottom of the script)
+   rather than something drawn+hit-tested on the canvas -- a proper
+   HTML <button> gets hover/focus for free and matches the "controls
+   live in the sidebar" layout, so there's no need to duplicate it here.
+   ================================================================ */
+
+// drawGameOver() — dark translucent overlay + glowing "GAME OVER" text
+// + final score. Called every frame from the main loop whenever
+// isGameOver is true, drawn on top of everything else (map, pellets,
+// both characters) since it's the very last thing loop() draws.
+function drawGameOver() {
+    ctx.save();
+
+    // Dark scrim over the whole board -- dims the frozen game underneath
+    // without hiding it completely.
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // "GAME OVER" -- bold neon red/pink glow, centred.
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 44px "Courier New", monospace';
+    ctx.fillStyle = '#ff3355';
+    ctx.shadowColor = '#ff0055';
+    ctx.shadowBlur = 24;
+    ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 20);
+
+    // Final score, no glow -- just needs to be readable under the title.
+    ctx.shadowBlur = 0;
+    ctx.font = '16px "Courier New", monospace';
+    ctx.fillStyle = '#e8e8f5';
+    ctx.fillText(`SCORE: ${score}   HIGH SCORE: ${highScore}`, canvas.width / 2, canvas.height / 2 + 24);
+
+    // Points at the sidebar for the actual restart control, plus the
+    // keyboard shortcut.
+    ctx.font = '12px "Courier New", monospace';
+    ctx.fillStyle = '#7d7d9c';
+    ctx.fillText('click RETRY in the side panel, or press SPACE / ENTER', canvas.width / 2, canvas.height / 2 + 54);
+
+    ctx.restore();
+}
+
+// drawLevelCompleteOverlay() — same visual language as drawGameOver()
+// (dark scrim + big glowing centred text) so the two "the loop just
+// froze" states read as clearly related, but green instead of red/pink
+// so it's unmistakably a WIN, not a loss. Called every frame from the
+// main loop whenever levelCompleted is true -- which, now that
+// loadLevel() transitions seamlessly whenever the next level's map
+// actually exists, only happens once the player clears the LAST level
+// LEVEL_MAPS currently has data for (see loadLevel()'s fallback
+// branch). Text reads off currentLevel so this stays correct without
+// editing whenever a new level gets added.
+function drawLevelCompleteOverlay() {
+    ctx.save();
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px "Courier New", monospace';
+    ctx.fillStyle = '#00ff66';
+    ctx.shadowColor = '#00ff66';
+    ctx.shadowBlur = 24;
+    ctx.fillText(`LEVEL ${currentLevel} COMPLETED!`, canvas.width / 2, canvas.height / 2 - 20);
+
+    ctx.shadowBlur = 0;
+    ctx.font = '16px "Courier New", monospace';
+    ctx.fillStyle = '#e8e8f5';
+    ctx.fillText(`(Level ${currentLevel + 1} Coming Soon)`, canvas.width / 2, canvas.height / 2 + 16);
+
+    ctx.font = '12px "Courier New", monospace';
+    ctx.fillStyle = '#7d7d9c';
+    ctx.fillText('click RETRY in the side panel, or press SPACE / ENTER to play again', canvas.width / 2, canvas.height / 2 + 50);
+
+    ctx.restore();
+}
+
+// resetGame() — puts every piece of mutable game state back to exactly
+// how it looked when the page first finished loading, then un-pauses
+// the loop. Nothing here touches ROWS/COLS/MAZE_INITIAL/GHOST_SPAWN_SLOTS
+// etc. -- those are the game's fixed "design", only the pieces that
+// change during play get reset.
+function resetGame() {
+    respawnPositions(); // player + every ghost back to their own starting tile, AI state cleared
+
+    // A full restart always goes back to Level 1, same as the classic
+    // arcade -- dying out of lives (or hitting Retry mid-run) doesn't
+    // resume wherever you were.
+    currentLevel = 1;
+
+    // Re-fill every pellet by copying the pristine snapshot back in.
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            MAZE[r][c] = MAZE_INITIAL[r][c];
+        }
+    }
+    levelTotalDots = TOTAL_DOTS;
+    dotsLeft = TOTAL_DOTS;
+    dotsLeftEl.textContent = dotsLeft;
+
+    // Score and lives reset; high score survives.
+    score = 0;
+    scoreEl.textContent = score;
+    lives = STARTING_LIVES;
+    renderLives();
+    msgEl.textContent = '';
+
+    // Doors: the MAZE[r][c] = MAZE_INITIAL[r][c] copy above already put
+    // DOORS.topLeft back to 4 (closed) if it had been opened -- these two
+    // flags are the only door-related state that array copy DOESN'T
+    // cover, since they live outside MAZE.
+    exitUnlocked = false;
+    levelCompleted = false;
+
+    isGameOver = false;
+    isPaused = false;
+    pauseBtn.textContent = 'PAUSE';
+    running = true;
+    // loop() is already ticking every real animation frame regardless of
+    // `running` (that's what keeps drawGameOver() responsive) -- so there's
+    // no separate requestAnimationFrame(loop) call needed here, just
+    // un-pausing the flag is enough for updates to resume next frame.
+}
+
+function handleRetryKeydown(e) {
+    if ((isGameOver || levelCompleted) && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault(); // stop Space from scrolling the page
+        resetGame();
+    }
+}
+document.addEventListener('keydown', handleRetryKeydown);
+
 /* ================================================================
    ==============  10. MAIN LOOP  ===================================
    ================================================================ */
 let running = true;
+let isGameOver = false; // true only on the "caught by a ghost, and out of lives" ending -- see loseLife()
+let isPaused = false;   // toggled by #pauseBtn -- see the button wiring below
 let lastFrameTime = null; // set on the very first rAF tick, used to compute deltaMs
+let gameLoopId = null;    // the requestAnimationFrame handle for the CURRENTLY pending frame -- see handleBackToMenu()
+
+// ----------------------------------------------------------------
+// Countdown ("3, 2, 1, GO!") -- runs once at page load (isCountingDown
+// starts true below) and again every time respawnPositions() runs
+// (i.e. after losing a life, and as part of every resetGame()/Retry).
+// While it's active, the map/player/ghosts are all still DRAWN at
+// their current (just-reset) positions, but none of the actual
+// update/movement/collision logic runs -- see the `if (isCountingDown)`
+// branch inside loop() below.
+// ----------------------------------------------------------------
+const COUNTDOWN_STEPS = [
+    { text: '3',   durationMs: 1000, color: '#16dbf8' }, // neon cyan for the numbers
+    { text: '2',   durationMs: 1000, color: '#16dbf8' },
+    { text: '1',   durationMs: 1000, color: '#16dbf8' },
+    { text: 'GO!', durationMs: 700,  color: '#ff2fe0' }, // neon pink for the final beat
+];
+let isCountingDown = true; // true from page load, so the very first frames already show "3"
+let countdownStepIndex = 0;
+let countdownStepTimer = 0; // ms elapsed within the CURRENT step
+
+// (Re)starts the 3-2-1-GO! sequence from the top. Called once implicitly
+// by isCountingDown's initial value above, and explicitly by
+// respawnPositions() every time the board resets.
+function startCountdown() {
+    isCountingDown = true;
+    countdownStepIndex = 0;
+    countdownStepTimer = 0;
+}
+
+// Advances the countdown by this frame's deltaMs. Only ever called while
+// isCountingDown is true (see loop() below), so this is the ONLY thing
+// ticking during that freeze.
+function updateCountdown(deltaMs) {
+    countdownStepTimer += deltaMs;
+    const step = COUNTDOWN_STEPS[countdownStepIndex];
+    if (countdownStepTimer >= step.durationMs) {
+        countdownStepTimer -= step.durationMs;
+        countdownStepIndex++;
+        if (countdownStepIndex >= COUNTDOWN_STEPS.length) {
+            isCountingDown = false; // sequence finished -- gameplay resumes THIS SAME frame, no extra delay
+        }
+    }
+}
+
+// drawCountdownOverlay() -- big bold neon digit/word centred on the
+// maze, with a small dark translucent panel behind it for legibility.
+// Purely additive on top of whatever loop() already drew this frame
+// (the map + both characters, sitting still at their reset positions),
+// and touches nothing outside the canvas itself.
+function drawCountdownOverlay() {
+    const step = COUNTDOWN_STEPS[countdownStepIndex];
+    if (!step) return; // defensive only -- isCountingDown flips false the same frame the last step ends
+
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+
+    ctx.save();
+
+    // Small dark panel behind the text -- NOT a full-canvas scrim like
+    // drawGameOver()'s, just enough backdrop for the number to stay
+    // readable against whatever wall/pellet happens to be behind it.
+    const panelSize = Math.min(canvas.width, canvas.height) * 0.4;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillRect(centerX - panelSize / 2, centerY - panelSize / 2, panelSize, panelSize);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = "bold 72px 'Courier New', monospace";
+    ctx.fillStyle = step.color;
+    ctx.shadowColor = step.color;
+    ctx.shadowBlur = 30;
+    ctx.fillText(step.text, centerX, centerY);
+
+    ctx.restore();
+}
 
 function loop(now) {
     // First tick has nothing to diff against yet -- treat it as a 0ms step
@@ -1274,33 +2266,277 @@ function loop(now) {
     const deltaMs = now - lastFrameTime;
     lastFrameTime = now;
 
-    if (running) {
-        updatePlayer();
-        updateGhostMode(deltaMs);
-        updateGhostTargetOffsets(deltaMs);
-        updateGhosts();
-        updateCharacterAnimation(player, deltaMs);
-        for (const g of ghosts) updateCharacterAnimation(g, deltaMs);
-        checkGhostCollision();
+    if (running && !isPaused) {
+        if (isCountingDown) {
+            // Frozen: only the countdown clock itself advances. No
+            // player/ghost movement, no animation-frame toggling, no
+            // collision checks -- everyone just sits at the position
+            // respawnPositions() left them in until this flips false.
+            updateCountdown(deltaMs);
+        } else {
+            updatePlayer();
+            updateGhostMode(deltaMs);
+            updateGhostTargetOffsets(deltaMs);
+            manageEnemySpawns(deltaMs); // release WAITING ghosts on schedule before they're asked to move this frame
+            updateGhosts();
+            updateCharacterAnimation(player, deltaMs);
+            for (const g of ghosts) updateCharacterAnimation(g, deltaMs);
+            checkGhostCollision();
+        }
     }
     drawMap();
-    for (const g of ghosts) drawCharacterSprite(g, g.frameImages, g.color, g.color);
+    for (const g of ghosts) drawCharacterSprite(getGhostDrawPosition(g), g.frameImages, g.color, g.color, ghostFacingTransform);
+    drawGodModeAura(player); // drawn UNDER the sprite (see below), so it reads as a glow behind the player, not on top of it
     drawCharacterSprite(player, playerFrameImages, COLORS.player, COLORS.playerOutline);
-    requestAnimationFrame(loop);
+    if (isCountingDown) drawCountdownOverlay(); // on top of the map+characters, drawn every frame the countdown is active
+    if (isGameOver) drawGameOver(); // drawn last so it sits on top of everything else
+    if (levelCompleted) drawLevelCompleteOverlay();
+    gameLoopId = requestAnimationFrame(loop);
 }
 
+/* ================================================================
+   ==============  11. SIDEBAR CONTROLS  =============================
+   ================================================================
+   RETRY / PAUSE / SOUND are real HTML <button>s in the right sidebar
+   (see the .sidebar-right markup) rather than anything canvas-drawn --
+   that gets hover/focus/click handling for free and matches the
+   "controls live in a side panel" layout.
+   ================================================================ */
+const retryBtn = document.getElementById('retryBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const soundBtn = document.getElementById('soundBtn');
+
+retryBtn.addEventListener('click', () => resetGame());
+
+pauseBtn.addEventListener('click', () => {
+    if (isGameOver) return; // nothing to pause once the run has actually ended
+    isPaused = !isPaused;
+    pauseBtn.textContent = isPaused ? 'RESUME' : 'PAUSE';
+});
+
+// No audio has actually been wired up anywhere in this file yet -- this
+// just tracks the on/off state so a future sound-effects pass (pellet
+// eaten, caught, game over, ...) has a single flag to check before
+// playing anything.
+let soundEnabled = true;
+soundBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+});
+
+// ----------------------------------------------------------------
+// Developer / Admin Dev Menu. isAdmin reflects the actual logged-in
+// CYBER-NET session, not a hardcoded testing flag: this page fetches
+// backend/check_session.php -- the same endpoint scripts/home.js
+// already uses site-wide to render the navbar's logged-in state -- and
+// only reveals/arms #devMenuBtn once that confirms role === 'admin'.
+// Starts locked (false) by default, same "deny until proven otherwise"
+// default as admin_dashboard.php and the other admin-gated PHP pages.
+//
+// IMPORTANT LIMITATION: this is still only a UI convenience, not a real
+// security boundary. check_session.php is the same trusted server-side
+// source every admin page on the site relies on, so the BUTTON only
+// shows up for a real admin session -- but this file itself has no
+// server-authoritative game state at all (no PHP, no session, nothing
+// server-side enforces any of this). Anyone could still open devtools
+// and call these functions by hand regardless of role; that was already
+// true before this change and isn't something a client-only canvas game
+// can prevent. What changed is specifically that the BUTTON no longer
+// shows itself to non-admins.
+let isAdmin = false;
+let isGodMode = false;
+
+// ---- Dev Menu modal wiring ----
+const devMenuBtn = document.getElementById('devMenuBtn');
+const devMenuOverlay = document.getElementById('devMenuOverlay');
+const devMenuCloseBtn = document.getElementById('devMenuCloseBtn');
+const devMenuActionsEl = document.getElementById('devMenuActions');
+
+// The actual list of developer tools/cheats. Deliberately just data --
+// adding a new cheat later means adding one object here, nothing else
+// (renderDevMenu() below is what turns this into real buttons). Each
+// entry: label(): current button text, onClick(): what happens on
+// click, isActive() (optional): if it returns true the button gets the
+// "on" styling, for tools that are a toggle rather than a one-shot action.
+const DEV_TOOLS = [
+    {
+        id: 'devGodMode',
+        label: () => (isGodMode ? 'GOD MODE: ON' : 'GOD MODE: OFF'),
+        isActive: () => isGodMode,
+        onClick: () => {
+            isGodMode = !isGodMode;
+            renderDevMenu(); // refresh this button's label/active state immediately
+        },
+    },
+    {
+        id: 'devClearDots',
+        label: () => 'AUTO EAT ALL DOTS',
+        onClick: () => devClearAllDots(),
+    },
+];
+
+// Rebuilds #devMenuActions from DEV_TOOLS -- same "wipe and redraw from
+// the source of truth" approach as renderLives(), for the same reason:
+// a handful of tiny buttons is cheap to rebuild, and it can never drift
+// out of sync with DEV_TOOLS' actual state.
+function renderDevMenu() {
+    devMenuActionsEl.innerHTML = '';
+    for (const tool of DEV_TOOLS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dev-tool-btn';
+        btn.textContent = tool.label();
+        if (tool.isActive && tool.isActive()) btn.classList.add('dev-tool-active');
+        btn.addEventListener('click', tool.onClick);
+        devMenuActionsEl.appendChild(btn);
+    }
+}
+
+function openDevMenu() {
+    renderDevMenu();
+    devMenuOverlay.style.display = 'flex';
+}
+
+function closeDevMenu() {
+    devMenuOverlay.style.display = 'none';
+}
+
+// devClearAllDots() -- the "Clear All Dots / Auto Win Level 1" cheat.
+// Mirrors exactly what eating every pellet by hand would do: same +10
+// score per dot, same checkLevelCompletion() call that unlocks the
+// top-left door (so the door-unlock effect and any future logic hung
+// off that function stay in perfect sync with the real thing, instead
+// of this cheat re-implementing its own copy of that logic).
+function devClearAllDots() {
+    let dotsCleared = 0;
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            if (MAZE[r][c] === 2) {
+                MAZE[r][c] = 0; // same "disappear" step eatPelletAt() uses
+                dotsCleared++;
+            }
+        }
+    }
+    dotsLeft -= dotsCleared;
+    dotsLeftEl.textContent = dotsLeft;
+
+    score += dotsCleared * 10;
+    scoreEl.textContent = score;
+    if (score > highScore) {
+        highScore = score;
+        highScoreEl.textContent = highScore;
+    }
+
+    checkLevelCompletion(); // real door-unlock path -- also sets its own '🚪 EXIT UNLOCKED!' message, overwritten by the line below
+    msgEl.textContent = 'DEV CHEAT: All dots cleared! Door 1 Unlocked.';
+}
+
+// Admin-gated reveal + wiring -- only runs once check_session.php (see
+// the fetch below) confirms role === 'admin'.
+function armDevMenu() {
+    devMenuBtn.style.display = ''; // reveal the button -- hidden by default in the markup
+    devMenuBtn.addEventListener('click', openDevMenu);
+    devMenuCloseBtn.addEventListener('click', closeDevMenu);
+
+    // Click on the dark backdrop (not the panel itself) closes it too.
+    devMenuOverlay.addEventListener('click', (e) => {
+        if (e.target === devMenuOverlay) closeDevMenu();
+    });
+
+    // Esc closes it -- only registered once the menu can ever actually
+    // be open, i.e. only for a confirmed admin.
+    document.addEventListener('keydown', handleDevMenuKeydown);
+}
+
+function handleDevMenuKeydown(e) {
+    if (e.key === 'Escape' && devMenuOverlay.style.display !== 'none') {
+        closeDevMenu();
+    }
+}
+
+fetch('./backend/check_session.php', { cache: 'no-store' })
+    .then((response) => response.json())
+    .then((data) => {
+        isAdmin = data.logged_in === true && String(data.role || '').toLowerCase() === 'admin';
+        if (isAdmin) armDevMenu();
+    })
+    .catch((err) => {
+        // Session check failed (offline, backend not reachable, etc.) --
+        // fail closed, same as every server-side admin gate on this site.
+        console.warn('Dev Menu admin check failed, staying locked:', err);
+    });
+
+// GAMES_LIST_URL is the actual games listing page for this project
+// (see games.php's own .game-card link back to this file) -- not a
+// generic "index.html" placeholder.
+const GAMES_LIST_URL = 'games.php';
+const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+// Tears down everything this page started before navigating away, so
+// nothing keeps running in the background once the browser starts
+// loading the next page.
+function handleBackToMenu() {
+    // 1. Stop the render loop. requestAnimationFrame callbacks aren't
+    // automatically cancelled just because you navigate away from a
+    // *fragment* of the page, and gameLoopId always holds the handle
+    // for whichever frame is currently pending (see loop() and
+    // onSpriteSetSettled() above, both of which write to it).
+    if (gameLoopId !== null) {
+        cancelAnimationFrame(gameLoopId);
+        gameLoopId = null;
+    }
+    running = false;
+
+    // 2. Stop any audio. This game doesn't actually have an audio
+    // system wired up yet (soundBtn only tracks an on/off flag so far
+    // -- see its click handler above) -- so there's no AudioContext or
+    // <audio> element to suspend/pause here. If real sound effects get
+    // added later, whatever plays them should be stopped right here.
+    soundEnabled = false;
+
+    // 3. Clear any timers. This file doesn't use setInterval/setTimeout
+    // anywhere in its own game logic (only a couple of one-shot
+    // setTimeout(0)-style callbacks inside image-loading, which have
+    // already fired long before the player could ever reach this
+    // button) -- so there's nothing to clearInterval/clearTimeout here
+    // either. Left as an explicit step so it isn't forgotten if a timer
+    // ever gets introduced.
+
+    // 4. Detach the listeners this page registered on shared targets
+    // (document/window survive a same-tab navigation only up until the
+    // browser actually unloads this document, but removing them
+    // explicitly means nothing here can fire even in that brief window).
+    document.removeEventListener('keydown', handlePlayerKeydown);
+    document.removeEventListener('keydown', handleRetryKeydown);
+    window.removeEventListener('resize', resizeCanvas);
+
+    // 5. Finally, navigate back to the games list.
+    window.location.href = GAMES_LIST_URL;
+}
+
+backToMenuBtn.addEventListener('click', handleBackToMenu);
+
 // Don't start the render loop until every character's sprite frames
-// have settled (loaded or failed) -- guarantees drawCharacterSprite()
-// never runs against a half-loaded Image on the very first frames.
-// That's 1 set for the player plus 1 set per ghost.
-const TOTAL_SPRITE_SETS = 1 + ghosts.length;
+// (AND the diamond dot image) have settled (loaded or failed) --
+// guarantees drawCharacterSprite()/drawDots() never run against a
+// half-loaded Image on the very first frames. That's 1 set for the
+// player, 1 per ghost, and 1 for the diamond dot.
+const TOTAL_SPRITE_SETS = 1 + ghosts.length + 1;
 let spriteSetsSettled = 0;
 function onSpriteSetSettled() {
     spriteSetsSettled++;
-    if (spriteSetsSettled === TOTAL_SPRITE_SETS) requestAnimationFrame(loop);
+    if (spriteSetsSettled === TOTAL_SPRITE_SETS) gameLoopId = requestAnimationFrame(loop);
 }
 loadImageSet(PLAYER_FRAME_URLS, playerFrameImages, onSpriteSetSettled);
 ghosts.forEach((g, i) => loadImageSet(GHOST_DEFS[i].frameUrls, g.frameImages, onSpriteSetSettled));
+loadImageSet(DIAMOND_FRAME_URLS, diamondFrameImages, onSpriteSetSettled);
+
+// First real sizing pass -- has to happen down here, after player,
+// ghosts, and PLAYER_SPEED/GHOST_SPEED all actually exist, since
+// resizeCanvas() touches every one of them. Every resize after this one
+// goes through the same function via the listener below.
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 </script>
 </body>
 </html>

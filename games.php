@@ -19,7 +19,7 @@ header("Expires: 0");
         }
 
         .games-container {
-            max-width: 1100px;
+            max-width: 1200px;
             margin: 40px auto;
             padding: 24px;
         }
@@ -43,15 +43,32 @@ header("Expires: 0");
             letter-spacing: 1px;
         }
 
+        /* 2-column grid: each card gets exactly 1fr (== 50% of the
+           available width, minus its share of the gap) -- Grid does that
+           math itself, no calc() needed. Drops to a single column under
+           768px (see the media query at the bottom of this block) so
+           cards never get squeezed narrower than they can comfortably
+           read on a phone. */
         .games-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-            gap: 24px;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 2rem;
         }
+
+        /* Grid items stretch to fill their column by default, so a card's
+           own edges already land on its column's edges -- this just makes
+           that explicit and, more importantly, keeps it true even if a
+           card ever gets a max-width for some other reason: left-column
+           cards hug the grid's left edge, right-column cards hug its
+           right edge, instead of floating centred inside their column. */
+        .game-card:nth-child(odd)  { justify-self: start; }
+        .game-card:nth-child(even) { justify-self: end; }
 
         .game-card {
             position: relative;
-            display: block;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
             background: rgba(13, 2, 33, 0.95);
             border: 1px solid rgba(22, 219, 248, 0.3);
             border-radius: 12px;
@@ -65,6 +82,16 @@ header("Expires: 0");
             border-color: #16dbf8;
             box-shadow: 0 0 30px rgba(22, 219, 248, 0.25);
             transform: translateY(-6px);
+        }
+
+        @media (max-width: 768px) {
+            .games-grid {
+                grid-template-columns: 1fr;
+            }
+            .game-card:nth-child(odd),
+            .game-card:nth-child(even) {
+                justify-self: stretch; /* full 100% width on a single column, no left/right hugging to speak of */
+            }
         }
 
         .game-card-thumb {
@@ -82,7 +109,14 @@ header("Expires: 0");
         }
 
         .game-card-body {
+            display: flex;
+            flex-direction: column;
+            flex: 1; /* body fills whatever height is left under the thumb, so... */
             padding: 18px 20px;
+        }
+
+        .game-card-body p {
+            flex: 1; /* ...and this pushes the PLAY button down to the same spot on every card, description length aside */
         }
 
         .game-card-title-row {
@@ -135,7 +169,33 @@ header("Expires: 0");
             color: #b7b7d5;
             font-size: 13px;
             line-height: 1.6;
-            margin: 0;
+            margin: 0 0 16px;
+        }
+
+        .game-card-play {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            align-self: flex-start;
+            padding: 8px 16px;
+            border: 1px solid rgba(22, 219, 248, 0.5);
+            border-radius: 20px;
+            background: rgba(22, 219, 248, 0.08);
+            color: #16dbf8;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+        }
+
+        /* Card-level hover (not its own :hover) so the button lights up
+           together with the rest of the card as one unit -- the whole
+           card is the clickable <a>, this is just its visual "button". */
+        .game-card:hover .game-card-play {
+            background: rgba(22, 219, 248, 0.22);
+            border-color: #16dbf8;
+            box-shadow: 0 0 14px rgba(22, 219, 248, 0.4);
         }
     </style>
 </head>
@@ -159,6 +219,7 @@ header("Expires: 0");
                         <span class="game-status playable">Playable Beta</span>
                     </div>
                     <p>A custom Pacman-style maze game with CYBER-NET's own characters.</p>
+                    <span class="game-card-play">&#9654; Play</span>
                 </div>
             </a>
         </div>
