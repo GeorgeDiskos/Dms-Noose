@@ -492,10 +492,13 @@ function isImageReady(img) {
    5 = Level-exit Door, OPEN (walkable, like a floor tile)
 
    Four door tiles sit in the outer wall ring near each corner (see the
-   DOORS constant in section 8b) -- all four start at value 4 (closed)
-   right here in the array. checkLevelCompletion() flips DOORS.topLeft's
-   tile from 4 to 5 once every pellet is eaten; the other three are
-   reserved for future levels and never open in this one.
+   DOORS constant in section 7b) -- all four start at value 4 (closed)
+   right here in the array. This level (Level 1) is the persistent HUB:
+   each corner door is a portal to a different level (HUB_PORTAL_ROUTES,
+   also section 7b) -- only top-left has a real destination (Level 2)
+   right now, so checkLevelCompletion() only ever flips ITS tile from 4
+   to 5, once every Level 1 pellet is eaten. The other three stay closed
+   until a level gets wired up to them too.
 
    This 25x25 layout is an EASY variant, redesigned from the previous
    version to reduce difficulty while staying a "braided" maze (still
@@ -598,16 +601,22 @@ verifyNoDeadEnds(MAZE);
 // about accidentally wandering into a trap.
 //
 // Same value scheme as Level 1 (0/1/2/3/4/5), same 3x3 ghost house
-// centred on the grid, same 4 corner doors (closed, value 4) that open
-// once every diamond on THIS level is collected.
+// centred on the grid. UNLIKE Level 1, this level has only ONE door --
+// top-left, value 4 (closed) here -- which doubles as both entrance AND
+// exit (see handleHubPortals()/returnToHub() in section 7b); the other
+// three corners are plain wall (value 1), since this is a one-way-in-
+// one-way-out pocket off the Hub, not a level with its own further
+// exits. It opens (flips to 5) once every diamond on THIS level is
+// collected, same as the Hub's own door does for Level 1's dots.
 //
-// Wired into gameplay via LEVEL_MAPS / loadLevel() (section 7b) --
-// walking through Level 1's unlocked exit door copies this array's
-// values into the live MAZE, rescans the dot count, and repositions
-// everyone onto it.
+// Wired into gameplay via LEVEL_MAPS / enterLevel() (section 7b) --
+// walking through the Hub's unlocked top-left portal copies this
+// array's values into the live MAZE, rescans the dot count, and
+// repositions everyone onto it; clearing every dot here and walking
+// back through the same door sends the player back to the Hub.
 // ----------------------------------------------------------------
 const LEVEL2_MAP = [
-  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
+  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
   [1,0,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
   [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1],
   [1,2,1,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,1,2,1],
@@ -631,7 +640,7 @@ const LEVEL2_MAP = [
   [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
   [1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1],
   [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
-  [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
 ];
 verifyNoDeadEnds(LEVEL2_MAP);
 
@@ -851,9 +860,9 @@ const LEVEL2_WALL_COLORS = {
 };
 
 // Which level's maze/palette is currently active. drawMazeWalls() reads
-// this to pick LEVEL1_WALL_COLORS vs LEVEL2_WALL_COLORS; loadLevel()
-// (section 7b) is what actually advances this once the player exits
-// through Level 1's unlocked door.
+// this to pick LEVEL1_WALL_COLORS vs LEVEL2_WALL_COLORS; enterLevel()/
+// returnToHub() (section 7b) are what actually change this as the
+// player moves between the Hub and its sub-levels.
 let currentLevel = 1;
 
 // drawMazeWalls() -- Connected Wall Rendering Algorithm: for every wall
@@ -1189,7 +1198,7 @@ function updatePlayer() {
             player.y = targetY;
             player.moving = false;
             eatPelletAt(player.row, player.col);
-            checkPortalCollision(player.row, player.col);
+            handleHubPortals(player.row, player.col);
         }
     }
 }
@@ -1208,7 +1217,7 @@ for (let row = 0; row < ROWS; row++) {
     }
 }
 const TOTAL_DOTS = dotsLeft; // Level 1's dot count specifically -- resetGame() (a full restart back to Level 1) restores the HUD from this without re-scanning the maze
-let levelTotalDots = TOTAL_DOTS; // the CURRENT level's dot count -- loadLevel() updates this on every level swap; manageEnemySpawns() reads this (not TOTAL_DOTS) for dots-eaten-based ghost release
+let levelTotalDots = TOTAL_DOTS; // the CURRENT level's dot count -- enterLevel()/returnToHub() update this on every swap; manageEnemySpawns() reads this (not TOTAL_DOTS) for dots-eaten-based ghost release
 
 const dotsLeftEl = document.getElementById('dotsLeft');
 const scoreEl = document.getElementById('score');
@@ -1254,17 +1263,26 @@ function eatPelletAt(row, col) {
 }
 
 /* ================================================================
-   ==============  7b. LEVEL EXIT — doors & level clearance  =========
+   ==============  7b. HUB PORTALS — Level 1 as a hub world  =========
    ================================================================
-   Four door tiles sit in the outer wall ring, one near each corner
-   (see the value-4/5 legend at the top of section 2). All four start
-   closed. Once every pellet is eaten, the TOP-LEFT one opens; walking
-   onto it triggers an immediate, seamless swap to the next level's map
-   (see loadLevel() below) -- no reload, no lasting freeze. The other
-   three doors are laid down on every level's map but never open; they
-   exist for a possible future exit-choice mechanic, not level 1->2->3
-   progression.
+   Level 1 is the persistent HUB: its 4 corner door tiles (see the
+   value-4/5 legend at the top of section 2) are each a portal to a
+   different level -- HUB_PORTAL_ROUTES below is the wiring, one entry
+   per door. Only 'topLeft' has a real destination (Level 2) right now;
+   the other three stay permanently closed (route.level === null, so
+   checkLevelCompletion() never has anything to flip them to 5 for)
+   until a Level 3/4/5 map exists to plug into the same table.
+
+   Every OTHER level (Level 2, and whatever comes after it) is a
+   one-way-in-one-way-out pocket: it has exactly one door -- its own
+   'topLeft', reused as BOTH entrance and exit -- locked until every
+   dot on that level is eaten, and walking through it once open sends
+   the player straight back to the Hub (see returnToHub()), never
+   forward to a "next" level. handleHubPortals() below is what tells
+   these two cases apart, based on whether currentLevel is the Hub.
    ================================================================ */
+const HUB_LEVEL = 1;
+
 const DOORS = {
     topLeft:     { row: 0,        col: 2 },
     topRight:    { row: 0,        col: COLS - 3 },
@@ -1272,98 +1290,240 @@ const DOORS = {
     bottomRight: { row: ROWS - 1, col: COLS - 3 },
 };
 
-let exitUnlocked = false;   // true once DOORS.topLeft has been flipped from closed (4) to open (5)
-let levelCompleted = false; // true only once the player reaches an open door with NO further level data to load (see loadLevel()'s fallback branch) -- that's the one case that still freezes the loop
+let exitUnlocked = false; // true once the CURRENT level's own exit door has been flipped from closed (4) to open (5) -- see checkLevelCompletion()
 
 // Every level's pristine map data, keyed by level number. MAZE_INITIAL
 // is Level 1's untouched snapshot (see just above); LEVEL2_MAP is never
 // mutated by gameplay (eatPelletAt()/devClearAllDots() only ever write
 // into the live MAZE array), so it doubles as its own pristine snapshot
 // -- no separate LEVEL2_INITIAL needed. Adding Level 3 later is just
-// another entry here.
+// another entry here (plus a HUB_PORTAL_ROUTES entry pointing a Hub
+// door at it).
 const LEVEL_MAPS = {
     1: MAZE_INITIAL,
     2: LEVEL2_MAP,
 };
 
-// Called every time a pellet is eaten (see eatPelletAt above). Once
-// dotsLeft hits 0 for the first time, opens the top-left door and posts
-// a lightweight sidebar notice -- gameplay keeps running, this doesn't
-// freeze or transition anything by itself (that only happens once the
-// player actually walks onto the open door tile -- see
-// checkPortalCollision() below).
+// Which Hub door leads where, and -- for the trip back -- exactly which
+// tile just inside that door the player should land on (one tile in
+// from the doorway itself, so they don't step straight back onto it
+// and immediately re-trigger anything). `level: null` means "no
+// destination built yet": checkLevelCompletion() only ever unlocks
+// 'topLeft' right now (see below), so those doors simply never open.
+const HUB_PORTAL_ROUTES = {
+    topLeft:     { level: 2,    landing: { row: 1,         col: 2 } },
+    topRight:    { level: null, landing: { row: 1,         col: COLS - 3 } },
+    bottomLeft:  { level: null, landing: { row: ROWS - 2,   col: 2 } },
+    bottomRight: { level: null, landing: { row: ROWS - 2,   col: COLS - 3 } },
+};
+
+// Called every time a pellet is eaten (see eatPelletAt above), on
+// WHICHEVER level is currently loaded into MAZE -- this function itself
+// is level-agnostic, it just unlocks "this level's own topLeft door"
+// once dotsLeft hits 0. On the Hub that's the portal to Level 2; on
+// Level 2 (or any future single-door level) it's that level's own
+// entrance/exit. Gameplay keeps running either way -- this doesn't
+// freeze or transition anything by itself, that only happens once the
+// player actually walks onto the open door tile (see
+// handleHubPortals() below).
 function checkLevelCompletion() {
     if (exitUnlocked || dotsLeft !== 0) return;
     exitUnlocked = true;
     MAZE[DOORS.topLeft.row][DOORS.topLeft.col] = 5; // closed -> open
     msgEl.textContent = '🚪 EXIT UNLOCKED!';
-}
 
-// Called every time the player finishes a move (see updatePlayer
-// above) with their landing tile's (row, col). Only the top-left door
-// is ever checked against, since it's the only one that can be open
-// right now. This is the actual portal trigger: stepping onto that
-// open tile immediately loads the next level, with no freeze in
-// between -- exitUnlocked flips back to false as part of that (see
-// loadLevel()), so the fresh door on the new map can't re-trigger this
-// on the very next frame even though the player is technically still
-// standing on a door-shaped tile.
-function checkPortalCollision(row, col) {
-    if (!exitUnlocked || levelCompleted) return;
-    if (row === DOORS.topLeft.row && col === DOORS.topLeft.col) {
-        loadLevel(currentLevel + 1);
+    // Sub-levels (never the Hub itself) remember that they've been fully
+    // cleared -- loadLevelState() reads this on every future visit so
+    // the return portal is never locked again, even before the
+    // remainingDotsArray snapshot below gets (re-)written on the way out.
+    if (currentLevel !== HUB_LEVEL) {
+        getOrCreateLevelState(currentLevel).isCompleted = true;
     }
 }
 
-// The actual level transition. Swaps the live MAZE for the target
-// level's map (same "copy values into the const array" trick
-// resetGame() already uses for MAZE_INITIAL -- MAZE itself stays the
-// same object, ROWS/COLS/TUNNEL_ROW/GHOST_HOUSE_MID/HOUSE_EXIT_TILE all
-// stay valid since every level is the same 25x25 shape with its ghost
-// house and tunnel row in the same place), rescans the new dot count,
-// re-arms the door for THIS level, and repositions the player + every
-// ghost via the same respawnPositions() a life loss already uses --
-// which also restarts their release timers and plays the 3-2-1-GO!
-// countdown, so the swap reads as an intentional "new level" beat
-// rather than a jarring instant teleport. Score and lives are never
-// touched here, and the requestAnimationFrame loop never stops -- only
-// the fallback branch (no map data for that level yet) freezes play,
-// same as the old placeholder used to.
-function loadLevel(levelNumber) {
-    const nextMap = LEVEL_MAPS[levelNumber];
-    if (!nextMap) {
-        // Nothing built past this level yet -- fall back to the frozen
-        // "completed" overlay instead of crashing. This is the exact
-        // seam a real Level 3 map plugs into later: just add it to
-        // LEVEL_MAPS above and this branch stops being reachable.
-        levelCompleted = true;
-        running = false;
+// The single portal-collision entry point, called every time the
+// player finishes a move (see updatePlayer above) with their landing
+// tile's (row, col). Branches on whether the player is standing in the
+// Hub or inside one of its sub-levels, since those two cases trigger
+// opposite transitions (deeper in vs. back out).
+function handleHubPortals(row, col) {
+    if (currentLevel === HUB_LEVEL) {
+        // In the Hub: any of the 4 corner doors could, in principle, be
+        // the one just stepped on -- only an OPEN one (tile value 5)
+        // actually does anything, which today is only ever 'topLeft'.
+        for (const key of Object.keys(DOORS)) {
+            const doorTile = DOORS[key];
+            if (row !== doorTile.row || col !== doorTile.col) continue;
+            if (MAZE[doorTile.row][doorTile.col] !== 5) return; // this door isn't open
+            const route = HUB_PORTAL_ROUTES[key];
+            if (route && route.level !== null) enterLevel(route.level, key);
+            return;
+        }
         return;
     }
 
-    currentLevel = levelNumber;
-
-    for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-            MAZE[r][c] = nextMap[r][c];
-        }
+    // Inside a sub-level: only its own single entrance/exit door
+    // (topLeft) is ever checked, since it's the only one that exists.
+    if (!exitUnlocked) return;
+    if (row === DOORS.topLeft.row && col === DOORS.topLeft.col) {
+        returnToHub();
     }
+}
 
+// ----------------------------------------------------------------
+// LEVEL STATE PERSISTENCE -- one entry per level number (the Hub
+// included), so leaving a level in EITHER direction and coming back
+// never throws away what the player already did there. Lazily created
+// on first touch via getOrCreateLevelState() rather than pre-populated,
+// so adding Level 3/4/5 later needs zero changes here.
+//
+//   isVisited            -- has the player ever set foot on this level?
+//                            false means "load it fresh from LEVEL_MAPS".
+//   isCompleted           -- has every dot on this level EVER been eaten?
+//                            Sub-levels use this to keep their return
+//                            portal open on every future visit, even
+//                            before remainingDotsArray below gets
+//                            re-saved on the way out.
+//   remainingDotsArray    -- a full live snapshot of MAZE (dots eaten,
+//                            doors opened, everything) at the moment the
+//                            player last LEFT this level. null until
+//                            saveLevelState() runs for it at least once.
+//   remainingDotsCount    -- dotsLeft at that same moment.
+// ----------------------------------------------------------------
+let levelStates = {};
+
+function getOrCreateLevelState(levelNumber) {
+    if (!levelStates[levelNumber]) {
+        levelStates[levelNumber] = {
+            isVisited: false,
+            isCompleted: false,
+            remainingDotsArray: null,
+            remainingDotsCount: 0,
+        };
+    }
+    return levelStates[levelNumber];
+}
+
+// Captures whatever level is CURRENTLY loaded into MAZE into its own
+// levelStates entry -- called right before every transition (in either
+// direction) overwrites MAZE with a different level's data, so nothing
+// the player just did is lost.
+function saveLevelState(levelNumber) {
+    const state = getOrCreateLevelState(levelNumber);
+    state.isVisited = true;
+    state.remainingDotsArray = MAZE.map((row) => row.slice());
+    state.remainingDotsCount = dotsLeft;
+    if (dotsLeft === 0) state.isCompleted = true;
+}
+
+// The other half: loads `levelNumber` into MAZE as the new active
+// level -- from LEVEL_MAPS fresh the very first time, or from its own
+// saved remainingDotsArray on every visit after that, so already-eaten
+// dots never respawn. Sets currentLevel, dotsLeft, levelTotalDots,
+// exitUnlocked and the dotsLeft HUD as a side effect; does NOT touch
+// player/ghost positions or score/lives -- callers (enterLevel() /
+// returnToHub()) handle those separately.
+function loadLevelState(levelNumber) {
+    const state = getOrCreateLevelState(levelNumber);
+    const pristineMap = LEVEL_MAPS[levelNumber];
+
+    // The level's total dot count is a fixed property of its pristine
+    // map, never of whatever's currently eaten -- always recomputed from
+    // LEVEL_MAPS so manageEnemySpawns()'s dots-eaten-based ghost release
+    // stays correct no matter how many times this level's been visited.
     levelTotalDots = 0;
     for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-            if (MAZE[r][c] === 2) levelTotalDots++;
+            if (pristineMap[r][c] === 2) levelTotalDots++;
         }
     }
-    dotsLeft = levelTotalDots;
+
+    if (!state.isVisited) {
+        // First time ever on this level -- load it exactly as designed.
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                MAZE[r][c] = pristineMap[r][c];
+            }
+        }
+        dotsLeft = levelTotalDots;
+    } else {
+        // Been here before -- restore exactly how it was left. Eaten
+        // dots stay eaten; an already-unlocked door tile stays unlocked.
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                MAZE[r][c] = state.remainingDotsArray[r][c];
+            }
+        }
+        dotsLeft = state.remainingDotsCount;
+    }
+
+    // A sub-level that's already been fully cleared always has its
+    // return portal open on arrival, regardless of what the snapshot's
+    // door tile says -- so the player can never get trapped inside a
+    // level they already finished.
+    if (levelNumber !== HUB_LEVEL && state.isCompleted) {
+        MAZE[DOORS.topLeft.row][DOORS.topLeft.col] = 5;
+    }
+
     dotsLeftEl.textContent = dotsLeft;
+    exitUnlocked = MAZE[DOORS.topLeft.row][DOORS.topLeft.col] === 5;
+    state.isVisited = true;
+    currentLevel = levelNumber;
+}
 
-    exitUnlocked = false;
-    levelCompleted = false;
+// currentPortalKey remembers which Hub door the player is currently
+// "through", so the trip back (returnToHub()) lands them next to the
+// right one.
+let currentPortalKey = null;
+
+// Leaves whichever level is currently active and enters `levelNumber`
+// through Hub door `portalKey`. Saves the level being left, loads the
+// destination via loadLevelState() (fresh or resumed, whichever
+// applies), then repositions the player + every ghost via the same
+// respawnPositions() a life loss already uses -- which also restarts
+// their release timers and plays the 3-2-1-GO! countdown, so the swap
+// reads as an intentional "entering a level" beat rather than a jarring
+// instant teleport. Score and lives are never touched here, and the
+// requestAnimationFrame loop never stops.
+function enterLevel(levelNumber, portalKey) {
+    if (!LEVEL_MAPS[levelNumber]) return; // no map built for this destination yet -- door stays inert
+
+    saveLevelState(currentLevel);
+    currentPortalKey = portalKey;
+    loadLevelState(levelNumber);
+
     running = true;
-
     respawnPositions(); // player + every ghost back to their spawn tiles, release timers reset, 3-2-1-GO! countdown restarted
     msgEl.textContent = `LEVEL ${currentLevel}!`;
+}
+
+// The trip back: saves the sub-level being left (so a completed level
+// stays completed, and its final dot layout is remembered for next
+// time), then restores the Hub exactly as the player left it via the
+// same loadLevelState() every level uses. Score and lives are ordinary
+// globals never touched by any of this, so they carry over
+// automatically. Lands the player one tile in from whichever Hub door
+// they originally used (HUB_PORTAL_ROUTES[currentPortalKey].landing),
+// not back at PLAYER_START, so returning doesn't strand them far from
+// the portal they might want to explore next -- and, just as
+// importantly, doesn't re-land them ON the door tile itself where this
+// same check would fire again on the very next frame.
+function returnToHub() {
+    saveLevelState(currentLevel);
+    loadLevelState(HUB_LEVEL);
+
+    running = true;
+    respawnPositions(); // player + every ghost back to spawn, THEN the player gets moved onto the landing tile below
+
+    const route = HUB_PORTAL_ROUTES[currentPortalKey];
+    const landing = (route && route.landing) || PLAYER_START;
+    player.row = landing.row;
+    player.col = landing.col;
+    player.x = landing.col * TILE_SIZE;
+    player.y = landing.row * TILE_SIZE;
+
+    currentPortalKey = null;
+    msgEl.textContent = 'BACK TO HUB';
 }
 
 /* ================================================================
@@ -2084,42 +2244,6 @@ function drawGameOver() {
     ctx.restore();
 }
 
-// drawLevelCompleteOverlay() — same visual language as drawGameOver()
-// (dark scrim + big glowing centred text) so the two "the loop just
-// froze" states read as clearly related, but green instead of red/pink
-// so it's unmistakably a WIN, not a loss. Called every frame from the
-// main loop whenever levelCompleted is true -- which, now that
-// loadLevel() transitions seamlessly whenever the next level's map
-// actually exists, only happens once the player clears the LAST level
-// LEVEL_MAPS currently has data for (see loadLevel()'s fallback
-// branch). Text reads off currentLevel so this stays correct without
-// editing whenever a new level gets added.
-function drawLevelCompleteOverlay() {
-    ctx.save();
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 34px "Courier New", monospace';
-    ctx.fillStyle = '#00ff66';
-    ctx.shadowColor = '#00ff66';
-    ctx.shadowBlur = 24;
-    ctx.fillText(`LEVEL ${currentLevel} COMPLETED!`, canvas.width / 2, canvas.height / 2 - 20);
-
-    ctx.shadowBlur = 0;
-    ctx.font = '16px "Courier New", monospace';
-    ctx.fillStyle = '#e8e8f5';
-    ctx.fillText(`(Level ${currentLevel + 1} Coming Soon)`, canvas.width / 2, canvas.height / 2 + 16);
-
-    ctx.font = '12px "Courier New", monospace';
-    ctx.fillStyle = '#7d7d9c';
-    ctx.fillText('click RETRY in the side panel, or press SPACE / ENTER to play again', canvas.width / 2, canvas.height / 2 + 50);
-
-    ctx.restore();
-}
-
 // resetGame() — puts every piece of mutable game state back to exactly
 // how it looked when the page first finished loading, then un-pauses
 // the loop. Nothing here touches ROWS/COLS/MAZE_INITIAL/GHOST_SPAWN_SLOTS
@@ -2151,11 +2275,14 @@ function resetGame() {
     msgEl.textContent = '';
 
     // Doors: the MAZE[r][c] = MAZE_INITIAL[r][c] copy above already put
-    // DOORS.topLeft back to 4 (closed) if it had been opened -- these two
-    // flags are the only door-related state that array copy DOESN'T
-    // cover, since they live outside MAZE.
+    // DOORS.topLeft back to 4 (closed) if it had been opened -- exitUnlocked
+    // is the only door-related state that array copy DOESN'T cover, since
+    // it lives outside MAZE. Every level's saved progress (levelStates)
+    // also gets wiped here so a completed/partial level from a previous
+    // run can never leak into a fresh one.
     exitUnlocked = false;
-    levelCompleted = false;
+    levelStates = {};
+    currentPortalKey = null;
 
     isGameOver = false;
     isPaused = false;
@@ -2168,7 +2295,7 @@ function resetGame() {
 }
 
 function handleRetryKeydown(e) {
-    if ((isGameOver || levelCompleted) && (e.key === ' ' || e.key === 'Enter')) {
+    if (isGameOver && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault(); // stop Space from scrolling the page
         resetGame();
     }
@@ -2290,7 +2417,6 @@ function loop(now) {
     drawCharacterSprite(player, playerFrameImages, COLORS.player, COLORS.playerOutline);
     if (isCountingDown) drawCountdownOverlay(); // on top of the map+characters, drawn every frame the countdown is active
     if (isGameOver) drawGameOver(); // drawn last so it sits on top of everything else
-    if (levelCompleted) drawLevelCompleteOverlay();
     gameLoopId = requestAnimationFrame(loop);
 }
 
@@ -2401,9 +2527,10 @@ function closeDevMenu() {
     devMenuOverlay.style.display = 'none';
 }
 
-// devClearAllDots() -- the "Clear All Dots / Auto Win Level 1" cheat.
-// Mirrors exactly what eating every pellet by hand would do: same +10
-// score per dot, same checkLevelCompletion() call that unlocks the
+// devClearAllDots() -- the "Clear All Dots" cheat, operating on
+// whichever level is currently loaded (Hub or sub-level). Mirrors
+// exactly what eating every pellet by hand would do: same +10 score per
+// dot, same checkLevelCompletion() call that unlocks that level's own
 // top-left door (so the door-unlock effect and any future logic hung
 // off that function stay in perfect sync with the real thing, instead
 // of this cheat re-implementing its own copy of that logic).
@@ -2428,7 +2555,7 @@ function devClearAllDots() {
     }
 
     checkLevelCompletion(); // real door-unlock path -- also sets its own '🚪 EXIT UNLOCKED!' message, overwritten by the line below
-    msgEl.textContent = 'DEV CHEAT: All dots cleared! Door 1 Unlocked.';
+    msgEl.textContent = 'DEV CHEAT: All dots cleared! Exit door unlocked.';
 }
 
 // Admin-gated reveal + wiring -- only runs once check_session.php (see
