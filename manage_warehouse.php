@@ -580,7 +580,7 @@ $csrfToken = csrf_token();
         </div>
     </div>
 
-    <script src="scripts/home.js?v=12"></script>
+    <script src="scripts/home.js?v=13"></script>
     <script>
         let products = [];
         let deleteTargetId = null;

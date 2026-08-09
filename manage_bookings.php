@@ -587,7 +587,7 @@ $csrfToken = csrf_token();
         </div>
     </div>
 
-    <script src="scripts/home.js?v=12"></script>
+    <script src="scripts/home.js?v=13"></script>
     <script>
         const OPEN_HOUR = 10;
         const CLOSE_HOUR = 22;

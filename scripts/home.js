@@ -35,18 +35,33 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // ── GLOBAL CART (persisted via localStorage, available on every page) ──
-    const CART_KEY = 'cyberCart';
+    // Namespaced per identity (guest vs. each logged-in user id) so carts
+    // never bleed across a login/logout boundary: a guest's cart stays
+    // parked under cyberCart_guest when they log in (it doesn't silently
+    // become part of their account's cart), and logging out switches back
+    // to cyberCart_guest instead of leaving the previous user's items
+    // sitting there for whoever uses the browser next. Each logged-in
+    // user's own cart still persists across their own future logins,
+    // since it lives at its own cyberCart_user_<id> key.
+    const CART_KEY_PREFIX = 'cyberCart';
+
+    function currentCartKey() {
+        if (window.CyberAuth && window.CyberAuth.loggedIn && window.CyberAuth.userId) {
+            return `${CART_KEY_PREFIX}_user_${window.CyberAuth.userId}`;
+        }
+        return `${CART_KEY_PREFIX}_guest`;
+    }
 
     function getCart() {
         try {
-            return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+            return JSON.parse(localStorage.getItem(currentCartKey())) || [];
         } catch (e) {
             return [];
         }
     }
 
     function saveCart(cart) {
-        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        localStorage.setItem(currentCartKey(), JSON.stringify(cart));
         renderCart();
     }
 
@@ -168,7 +183,10 @@ document.addEventListener('DOMContentLoaded', function() {
     window.CyberCart = { getCart, addToCart, requestAddToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
 
     // ── AUTH GATE (asks guests to sign in / register / continue as guest) ──
-    window.CyberAuth = { loggedIn: false, username: '', role: 'user' };
+    // userId starts null (guest) -- currentCartKey() above reads this to
+    // pick the right cart namespace, so it's set for real the moment
+    // check_session.php resolves below.
+    window.CyberAuth = { loggedIn: false, username: '', role: 'user', userId: null };
 
     const PENDING_BEAT_KEY = 'cyberPendingBeat';
 
@@ -469,7 +487,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     window.CyberAuth = {
                         loggedIn: data.logged_in === true,
                         username: data.username || '',
-                        role: data.role || 'user'
+                        role: data.role || 'user',
+                        userId: data.user_id || null
                     };
                     renderAuthSection(
                         data.logged_in === true,
@@ -477,6 +496,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         data.role || 'user'
                     );
                     resolvePendingBeatIfLoggedIn();
+                    // initCart() already rendered once against the guest
+                    // cart (the identity wasn't known yet at that point) --
+                    // now that CyberAuth.userId is resolved for real,
+                    // re-render so a logged-in user immediately sees THEIR
+                    // own cart, not the guest one.
+                    renderCart();
                 });
         })
         .catch(err => {

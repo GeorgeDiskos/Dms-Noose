@@ -220,7 +220,7 @@ $csrfToken = csrf_token();
         <div id="msg"></div>
     </div>
 
-    <script src="scripts/home.js?v=12"></script>
+    <script src="scripts/home.js?v=13"></script>
     <script>
         function buildSizeRow() {
             return `
