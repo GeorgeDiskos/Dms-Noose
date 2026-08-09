@@ -598,6 +598,141 @@ body {
     color: #fff;
 }
 
+/* ===== LOGOUT CONFIRM MODAL ===== */
+/* Same overlay/panel pattern as .auth-gate-* above (same fixed/centered
+   layout, same dark panel + neon border language) so every modal on the
+   site reads as one consistent system -- just its own class names since
+   it's a visually distinct action (a warning/destructive confirm, not an
+   auth choice) and needs a 2-button side-by-side row instead of a
+   3-button stacked column. */
+.logout-confirm-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 3100;
+}
+
+.logout-confirm-overlay.active {
+    display: block;
+}
+
+.logout-confirm-modal {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90%;
+    max-width: 380px;
+    background: #0a0118;
+    border: 1px solid #ff3333;
+    border-radius: 14px;
+    padding: 34px 30px;
+    text-align: center;
+    box-shadow: 0 0 50px rgba(255, 51, 51, 0.25);
+    z-index: 3101;
+}
+
+.logout-confirm-modal.active {
+    display: block;
+}
+
+.logout-confirm-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+}
+
+.logout-confirm-modal h3 {
+    color: #ff3333;
+    text-shadow: 0 0 10px rgba(255, 51, 51, 0.5);
+    margin: 0 0 10px;
+    letter-spacing: 1px;
+}
+
+.logout-confirm-modal p {
+    color: #b7b7d5;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0 0 26px;
+}
+
+.logout-confirm-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.logout-confirm-btn {
+    flex: 1 1 0;
+    display: block;
+    padding: 12px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: 0.2s;
+    border: 1px solid transparent;
+}
+
+.logout-confirm-cancel {
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #b7b7d5;
+}
+
+.logout-confirm-cancel:hover {
+    border-color: #b7b7d5;
+    color: #fff;
+}
+
+.logout-confirm-confirm {
+    background: #ff3333;
+    color: #fff;
+}
+
+.logout-confirm-confirm:hover {
+    background: #cc0000;
+    box-shadow: 0 0 14px rgba(255, 51, 51, 0.5);
+}
+
+/* ===== CART TOAST (silent "added to cart" confirmation) ===== */
+/* Container + toasts are both created on demand by showToast() in
+   scripts/home.js -- this only needs to style whatever it builds. Bottom-
+   right, stacking upward, each one fades/slides in and back out on its
+   own timer so several adds in a row don't clobber each other. */
+.cart-toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 4000;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    pointer-events: none;
+    max-width: min(320px, calc(100vw - 48px));
+}
+
+.cart-toast {
+    background: #0a0118;
+    border: 1px solid #16dbf8;
+    border-radius: 8px;
+    padding: 12px 18px;
+    color: #e8e8f5;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 0 20px rgba(22, 219, 248, 0.3);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.cart-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
 /* ===== MAIN CONTAINER ===== */
 .main-container {
     display: flex;

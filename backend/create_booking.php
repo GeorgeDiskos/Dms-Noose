@@ -3,11 +3,9 @@ session_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/session_guard.php';
 
-if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset($_SESSION['user_id'])) {
-    echo json_encode(["success" => false, "message" => "Please sign in to book the studio."]);
-    exit;
-}
+require_valid_session();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(["success" => false, "message" => "Invalid request method."]);

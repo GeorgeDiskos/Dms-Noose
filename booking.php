@@ -13,7 +13,7 @@ $csrfToken = csrf_token();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo htmlspecialchars($csrfToken); ?>">
     <title>CYBER-NET | Book Studio</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -391,7 +391,7 @@ $csrfToken = csrf_token();
         </div>
     </div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         const OPEN_HOUR = 10;
         const CLOSE_HOUR = 22;

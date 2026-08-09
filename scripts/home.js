@@ -18,6 +18,57 @@
     };
 })();
 
+// ── BACK/FORWARD-CACHE + HISTORY-NAVIGATION GUARD (every page) ───────────
+// Closes the "navigate through history and the navbar/page shows stale
+// auth state -- logged in, then the login page, then logged out, in any
+// order -- because the browser served a frozen bfcache snapshot instead
+// of re-running anything" hole. This used to only run on pages marked
+// data-protected="true" (profile.html, the admin pages) and only reacted
+// to event.persisted -- which stopped a stale ADMIN page from rendering,
+// but did nothing for the plain pages (index, shop, merch, ...), where
+// the shared navbar (Login/Register vs. username+Log Out) is exactly as
+// vulnerable to going stale as any protected content is. Runs on every
+// page now, unconditionally, and does the simplest thing that's
+// guaranteed correct: force a real reload. That reload re-runs
+// EVERYTHING fresh -- this script's own DOMContentLoaded flow
+// (check_session.php, renderAuthSection(), renderCart(), ...) on every
+// page, AND each protected page's own pre-existing "redirect away if not
+// logged in" gate (the admin .php pages' server-side header()+role check,
+// profile.html's client-side loadProfileData()) -- so there's no separate
+// redirect-vs-reload branch to keep in sync here; whichever page this
+// fires on already knows how to handle a fresh, honest load correctly.
+//
+// Two independent signals, either one triggers it:
+//   - event.persisted: this exact pageshow IS a bfcache restore.
+//   - performance navigation type === 'back_forward': this navigation
+//     was reached via Back/Forward, even if event.persisted itself came
+//     back false (older/inconsistent engines) -- so a back/forward hop
+//     that happened to skip bfcache but still landed on stale state
+//     doesn't slip through this either.
+//
+// Registered unconditionally, at the top of the file (NOT inside
+// DOMContentLoaded), because a bfcache restore does NOT re-run
+// DOMContentLoaded handlers -- it replays the page exactly as it was
+// frozen, including whichever listeners were already attached before the
+// user navigated away. This one has to already be attached before that
+// happens, so it can't live anywhere that only runs after the fact.
+window.addEventListener('pageshow', function(event) {
+    let isBackForwardNav = false;
+    if (window.performance && typeof window.performance.getEntriesByType === 'function') {
+        // Modern API (Navigation Timing Level 2).
+        const navEntries = window.performance.getEntriesByType('navigation');
+        isBackForwardNav = navEntries.length > 0 && navEntries[0].type === 'back_forward';
+    } else if (window.performance && window.performance.navigation) {
+        // Legacy fallback (Navigation Timing Level 1, deprecated) for
+        // older engines that never implemented getEntriesByType('navigation').
+        isBackForwardNav = window.performance.navigation.type === 2;
+    }
+
+    if (!event.persisted && !isBackForwardNav) return; // a normal forward navigation/reload already ran everything fresh
+
+    window.location.reload();
+});
+
 document.addEventListener('DOMContentLoaded', function() {
     const navbarContainer = document.getElementById('global-navbar');
 
@@ -63,13 +114,102 @@ document.addEventListener('DOMContentLoaded', function() {
     function saveCart(cart) {
         localStorage.setItem(currentCartKey(), JSON.stringify(cart));
         renderCart();
+        if (window.CyberAuth && window.CyberAuth.loggedIn) {
+            persistCartToServer(cart);
+        }
+    }
+
+    // Fire-and-forget: mirrors the current cart to the DB (see
+    // backend/save_cart.php) for the logged-in user so it survives a
+    // logout (see handleLogout() below, which wipes localStorage on
+    // purpose) and shows up again even on a different browser/device --
+    // not just whichever browser happened to add the items. localStorage
+    // is still what actually drives the UI; this is a best-effort mirror,
+    // not something the cart waits on.
+    function persistCartToServer(cart) {
+        fetch('./backend/save_cart.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cart })
+        }).catch((e) => {
+            console.warn('Cart sync to server failed (localStorage still has it; will retry on the next change or next login):', e);
+        });
+    }
+
+    // Called once per page load, right after CyberAuth resolves to a real
+    // logged-in identity (see the check_session.php .then() near the
+    // bottom of this file). Reconciles THIS browser's guest cart with
+    // whatever's already saved for the account in the DB:
+    //   - Nothing in the guest cart -> just pulls the account's saved
+    //     cart down into the local cache (covers a fresh device/browser
+    //     that has no local cart yet).
+    //   - Guest cart has items -> merges them into the account's saved
+    //     cart (same qty-summing rule addToCart() already uses for
+    //     duplicate ids), saves the merged result back to the DB, seeds
+    //     the local cache with it, and clears cyberCart_guest -- so a
+    //     guest's in-progress cart is never lost, and never sits around
+    //     to leak into whoever uses this browser as a guest next.
+    // Safe to call on every page load: once cyberCart_guest is empty
+    // (either it always was, or this already merged it away), it's just
+    // a cheap "pull the saved cart down" no-op from then on.
+    async function mergeCartOnLogin() {
+        if (!window.CyberAuth || !window.CyberAuth.loggedIn) return;
+
+        let guestCart = [];
+        try {
+            guestCart = JSON.parse(localStorage.getItem(`${CART_KEY_PREFIX}_guest`)) || [];
+        } catch (e) {
+            guestCart = [];
+        }
+
+        let dbCart = [];
+        try {
+            const res = await fetch('./backend/get_cart.php', { cache: 'no-store' });
+            const data = await res.json();
+            dbCart = data.success ? (data.cart || []) : [];
+        } catch (e) {
+            console.warn('Could not load the saved account cart -- leaving the local cart as-is:', e);
+            return;
+        }
+
+        if (guestCart.length > 0) {
+            const merged = mergeCartItems(dbCart, guestCart);
+            localStorage.setItem(currentCartKey(), JSON.stringify(merged));
+            localStorage.removeItem(`${CART_KEY_PREFIX}_guest`);
+            persistCartToServer(merged);
+        } else {
+            localStorage.setItem(currentCartKey(), JSON.stringify(dbCart));
+        }
+
+        renderCart();
+    }
+
+    // Same qty-summing rule as addToCart(): matching ids add their
+    // quantities together instead of duplicating the line item.
+    function mergeCartItems(base, incoming) {
+        const merged = base.map(item => Object.assign({}, item));
+        for (const item of incoming) {
+            const existing = merged.find(m => String(m.id) === String(item.id));
+            if (existing) {
+                existing.qty = (existing.qty || 1) + (item.qty || 1);
+            } else {
+                merged.push(Object.assign({}, item));
+            }
+        }
+        return merged;
     }
 
     function addToCart(beat) {
         const cart = getCart();
         const qty = Math.max(1, parseInt(beat.qty, 10) || 1);
 
-        const existing = cart.find(item => item.id === beat.id);
+        // String()-normalized -- a cart restored from the DB (see
+        // mergeCartOnLogin()/get_cart.php) always comes back with string
+        // ids (VARCHAR column), even for beats whose id is a plain number
+        // everywhere else on the page. A strict === here would treat
+        // '4' and 4 as different items and start duplicating rows instead
+        // of bumping qty.
+        const existing = cart.find(item => String(item.id) === String(beat.id));
         if (existing) {
             existing.qty = (existing.qty || 1) + qty;
         } else {
@@ -86,17 +226,42 @@ document.addEventListener('DOMContentLoaded', function() {
         return true;
     }
 
-    // Entry point for "Add to Cart" buttons. Logged-in users get added
-    // straight away; guests must resolve the auth gate first (sign in,
-    // register, or explicitly continue as guest) before the item lands
-    // in the cart.
+    // Entry point for "Add to Cart" buttons. Silent, e-commerce-standard
+    // add-to-cart: the item lands in the cart immediately regardless of
+    // login state -- no interrupting modal per item -- with just a toast
+    // to confirm it happened. The login-vs-guest decision is deferred all
+    // the way to checkout (see handleCheckoutClick() below), where it's
+    // asked ONCE for the whole order instead of once per product.
     function requestAddToCart(beat) {
-        if (window.CyberAuth.loggedIn) {
-            addToCart(beat);
-            return;
+        addToCart(beat);
+        showToast(`${beat.title} added to cart`);
+    }
+
+    // Lightweight, non-blocking "added to cart" confirmation -- built and
+    // styled entirely in JS/CSS (see .cart-toast* in homeStyle.css) rather
+    // than depending on any markup in header.html, so it works from any
+    // page that has loaded this script, the same way window.CyberCart
+    // does. Stacks harmlessly if a few fire in quick succession; each one
+    // removes itself.
+    function showToast(message) {
+        let container = document.getElementById('cartToastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'cartToastContainer';
+            container.className = 'cart-toast-container';
+            document.body.appendChild(container);
         }
-        setPendingBeat(beat);
-        openAuthGate();
+
+        const toast = document.createElement('div');
+        toast.className = 'cart-toast';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300); // matches the CSS transition duration
+        }, 2200);
     }
 
     function removeFromCart(id) {
@@ -172,9 +337,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (closeBtn) closeBtn.addEventListener('click', closeCartPanel);
         if (overlay) overlay.addEventListener('click', closeCartPanel);
         if (checkoutBtn) {
-            checkoutBtn.addEventListener('click', () => {
-                alert('Checkout is not available yet — stay tuned!');
-            });
+            checkoutBtn.addEventListener('click', handleCheckoutClick);
         }
 
         renderCart();
@@ -182,40 +345,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.CyberCart = { getCart, addToCart, requestAddToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
 
-    // ── AUTH GATE (asks guests to sign in / register / continue as guest) ──
+    // ── AUTH GATE (asks the shopper to sign in / register / continue as
+    //    guest ONCE, at checkout -- see handleCheckoutClick() below) ──
     // userId starts null (guest) -- currentCartKey() above reads this to
     // pick the right cart namespace, so it's set for real the moment
     // check_session.php resolves below.
     window.CyberAuth = { loggedIn: false, username: '', role: 'user', userId: null };
 
-    const PENDING_BEAT_KEY = 'cyberPendingBeat';
-
-    function setPendingBeat(beat) {
-        sessionStorage.setItem(PENDING_BEAT_KEY, JSON.stringify(beat));
-    }
-
-    function getPendingBeat() {
-        try {
-            return JSON.parse(sessionStorage.getItem(PENDING_BEAT_KEY));
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function clearPendingBeat() {
-        sessionStorage.removeItem(PENDING_BEAT_KEY);
-    }
-
-    // If the user just logged in (any account — new or existing) and there
-    // was a beat waiting on an add-to-cart attempt, finish the job now.
-    function resolvePendingBeatIfLoggedIn() {
-        if (!window.CyberAuth.loggedIn) return;
-        const pending = getPendingBeat();
-        if (pending) {
-            addToCart(pending);
-            clearPendingBeat();
-        }
-    }
+    const GUEST_CHECKOUT_KEY = 'guestCheckout';
 
     function openAuthGate() {
         const overlay = document.getElementById('authGateOverlay');
@@ -231,21 +368,19 @@ document.addEventListener('DOMContentLoaded', function() {
         if (modal) modal.classList.remove('active');
     }
 
-    // Guest chose to continue without an account: add the beat that was
-    // waiting and close the modal.
+    // Guest chose to continue without an account: remember that decision
+    // for the rest of THIS order (sessionStorage -- cleared automatically
+    // on tab close, and on handleLogout()'s sessionStorage.clear()), close
+    // the gate, and actually proceed with checkout now.
     function confirmGuestCheckout() {
-        const pending = getPendingBeat();
-        if (pending) {
-            addToCart(pending);
-            clearPendingBeat();
-        }
+        sessionStorage.setItem(GUEST_CHECKOUT_KEY, 'true');
         hideAuthGate();
+        proceedToCheckout();
     }
 
-    // Closed without choosing anything: drop the pending beat so the exact
-    // same gate shows again next time "Add to Cart" is clicked.
+    // Closed without choosing anything: checkout does NOT proceed. The
+    // cart is untouched -- the shopper just lands back where they were.
     function dismissAuthGate() {
-        clearPendingBeat();
         hideAuthGate();
     }
 
@@ -258,6 +393,76 @@ document.addEventListener('DOMContentLoaded', function() {
         if (closeBtn) closeBtn.addEventListener('click', dismissAuthGate);
         if (guestBtn) guestBtn.addEventListener('click', confirmGuestCheckout);
     }
+
+    // The actual "go to checkout" action, reached once the shopper is
+    // EITHER logged in OR has explicitly chosen guest checkout for this
+    // order. No real checkout page exists yet -- this is the same
+    // placeholder that used to sit directly on the button's click handler,
+    // just now reached only after the login-vs-guest decision is settled.
+    function proceedToCheckout() {
+        alert('Checkout is not available yet — stay tuned!');
+    }
+
+    // Wired to #checkoutBtn (see initCart() below). Single check, right
+    // here, instead of one gate per product: already logged in, or
+    // already chose guest checkout earlier in this session -> straight
+    // through. Otherwise -- ask once.
+    function handleCheckoutClick() {
+        if (!getCart().length) return; // belt-and-braces; the button is already disabled when the cart is empty
+        const alreadyDecided = window.CyberAuth.loggedIn || sessionStorage.getItem(GUEST_CHECKOUT_KEY) === 'true';
+        if (alreadyDecided) {
+            proceedToCheckout();
+        } else {
+            openAuthGate();
+        }
+    }
+
+    // ── LOGOUT CONFIRM MODAL ──────────────────────────────────────────
+    // Every logout trigger on the site (the navbar's Log Out link,
+    // profile.html's Log Out button) opens this instead of calling
+    // handleLogout() straight away -- actually logging out only happens
+    // if the user confirms.
+    function openLogoutConfirm() {
+        const overlay = document.getElementById('logoutConfirmOverlay');
+        const modal = document.getElementById('logoutConfirmModal');
+        if (overlay) overlay.classList.add('active');
+        if (modal) modal.classList.add('active');
+    }
+
+    function closeLogoutConfirm() {
+        const overlay = document.getElementById('logoutConfirmOverlay');
+        const modal = document.getElementById('logoutConfirmModal');
+        if (overlay) overlay.classList.remove('active');
+        if (modal) modal.classList.remove('active');
+    }
+
+    function initLogoutConfirm() {
+        const overlay = document.getElementById('logoutConfirmOverlay');
+        const cancelBtn = document.getElementById('logoutConfirmCancelBtn');
+        const confirmBtn = document.getElementById('logoutConfirmConfirmBtn');
+
+        // Cancel, or clicking the dark backdrop: close with no side effects
+        // at all -- the user stays exactly where they were.
+        if (overlay) overlay.addEventListener('click', closeLogoutConfirm);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeLogoutConfirm);
+
+        // Confirm: this is the ONLY path that actually calls handleLogout()
+        // now (see renderAuthSection()'s #logoutBtn wiring, and
+        // profile.html's logout() -- both just open this modal instead).
+        if (confirmBtn) confirmBtn.addEventListener('click', () => {
+            closeLogoutConfirm();
+            handleLogout();
+        });
+
+        // Esc closes it, same as the Dev Menu modal pattern elsewhere on
+        // the site -- only while it's actually open.
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay && overlay.classList.contains('active')) {
+                closeLogoutConfirm();
+            }
+        });
+    }
+    window.openLogoutConfirm = openLogoutConfirm;
 
     // Συνάρτηση για τα Dropdowns (Βασισμένη στη λογική του βίντεο)
     function initDropdowns() {
@@ -396,6 +601,78 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    // Admin pages already render their own server-side
+    // <meta name="csrf-token"> (see booking.php, manage_*.php, new_*.php).
+    // Every OTHER page -- plain .html included -- doesn't, so this fills
+    // the gap using the token check_session.php now hands back on every
+    // page load (it's the one endpoint guaranteed to run everywhere).
+    // Once this tag exists, the auto-attach fetch() wrapper at the top of
+    // this file (which already reads this exact selector) picks it up
+    // automatically for any POST from any page, logout included.
+    function ensureCsrfMetaTag(token) {
+        if (!token) return;
+        let meta = document.querySelector('meta[name="csrf-token"]');
+        if (!meta) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'csrf-token');
+            document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', token);
+    }
+
+    // Full secure logout: flushes the cart to the DB one last time (belt-
+    // and-braces -- every mutation already mirrors there via saveCart()/
+    // persistCartToServer(), this just guarantees the very latest state
+    // made it even if an earlier fire-and-forget save silently failed),
+    // invalidates the session server-side (POST + CSRF, same convention
+    // as every other state-changing backend/ endpoint -- see
+    // backend/logout.php), then wipes every trace of CLIENT state
+    // regardless of whether either request actually succeeded, so a
+    // network hiccup can never leave someone stuck looking logged-in in
+    // their own browser.
+    //
+    // localStorage.clear() below wipes the local cyberCart_user_<id>
+    // cache too, but that's fine now -- the cart itself lives in the DB
+    // (see backend/save_cart.php / get_cart.php), so nothing is actually
+    // lost; mergeCartOnLogin() pulls it back down next time this account
+    // logs in, even from a different browser. What this deliberately does
+    // NOT do is carry any of it into the guest cart: cyberCart_guest gets
+    // wiped by the same localStorage.clear() call, so whoever uses this
+    // browser as a guest next starts from a genuinely empty cart, not the
+    // previous account's.
+    async function handleLogout() {
+        if (window.CyberAuth && window.CyberAuth.loggedIn) {
+            try {
+                await fetch('./backend/save_cart.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cart: getCart() })
+                });
+            } catch (e) {
+                console.warn('Final cart flush before logout failed (earlier per-change saves should already cover most of it):', e);
+            }
+        }
+
+        try {
+            await fetch('./backend/logout.php', { method: 'POST' });
+        } catch (e) {
+            console.warn('Logout request failed (continuing with client-side cleanup anyway):', e);
+        }
+
+        localStorage.clear();
+        sessionStorage.clear();
+        window.CyberAuth = { loggedIn: false, username: '', role: 'user', userId: null };
+
+        // replace(), not href= -- drops the just-logged-out protected page
+        // from the history stack entirely, instead of merely navigating
+        // past it, so Back can't land on it even before the bfcache guard
+        // above ever gets a chance to run. Lands on the Home page, not
+        // Log In.html -- logging out isn't an error state that demands an
+        // immediate re-login, it's just a return to the public site.
+        window.location.replace('index.html');
+    }
+    window.handleLogout = handleLogout;
+
     function renderAuthSection(loggedIn, username = '', role = 'user') {
         const authSection = document.getElementById('authSection');
         if (!authSection) {
@@ -434,7 +711,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <a href="profile.html" class="user-welcome" style="color: ${userColor}; margin-right: 15px; font-weight: bold; text-decoration: none; cursor: pointer;">
                     ${prefix}${escapeHtml(username)}
                 </a>
-                <a href="./backend/logout.php" id="logoutBtn" class="nav-btn" style="border: 1px solid #ff3333; color: #ff3333; text-decoration: none; padding: 8px 16px; border-radius: 4px;">
+                <a href="#" id="logoutBtn" class="nav-btn" style="border: 1px solid #ff3333; color: #ff3333; text-decoration: none; padding: 8px 16px; border-radius: 4px;">
                     Log Out
                 </a>
             `;
@@ -443,7 +720,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (logoutBtn) {
                 logoutBtn.addEventListener('click', function(e) {
                     e.preventDefault();
-                    window.location.href = './backend/logout.php';
+                    openLogoutConfirm();
                 });
             }
         } else {
@@ -469,6 +746,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 initDropdowns();
                 initCart();
                 initAuthGate();
+                initLogoutConfirm();
                 initActiveNavLink();
                 initSearch();
             });
@@ -490,18 +768,22 @@ document.addEventListener('DOMContentLoaded', function() {
                         role: data.role || 'user',
                         userId: data.user_id || null
                     };
+                    ensureCsrfMetaTag(data.csrf_token);
                     renderAuthSection(
                         data.logged_in === true,
                         data.username || '',
                         data.role || 'user'
                     );
-                    resolvePendingBeatIfLoggedIn();
                     // initCart() already rendered once against the guest
                     // cart (the identity wasn't known yet at that point) --
                     // now that CyberAuth.userId is resolved for real,
                     // re-render so a logged-in user immediately sees THEIR
-                    // own cart, not the guest one.
+                    // own cart, not the guest one. mergeCartOnLogin() (a
+                    // no-op for guests) then reconciles that local cart
+                    // with whatever's saved in the DB and re-renders again
+                    // once that round-trip settles.
                     renderCart();
+                    mergeCartOnLogin();
                 });
         })
         .catch(err => {

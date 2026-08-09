@@ -62,16 +62,28 @@
     </div>
 </div>
 
-<!-- AUTH GATE (global, prompts guests before an item is added to the cart) -->
+<!-- AUTH GATE (global, asked ONCE at checkout -- not per add-to-cart) -->
 <div class="auth-gate-overlay" id="authGateOverlay"></div>
 <div class="auth-gate-modal" id="authGateModal">
     <button class="auth-gate-close" id="authGateClose">&times;</button>
     <div class="auth-gate-icon">🛒</div>
-    <h3>Add this beat to your cart</h3>
-    <p>Sign in or create an account to save your cart to your profile — or continue as a guest to add it now.</p>
+    <h3>Ready to check out?</h3>
+    <p>Sign in or create an account to save this order to your profile — or continue as a guest to check out now.</p>
     <div class="auth-gate-actions">
         <a href="Log In.html" class="auth-gate-btn auth-gate-signin">🔐 Sign In</a>
         <a href="Register.html" class="auth-gate-btn auth-gate-register">📝 Create Account</a>
         <button type="button" class="auth-gate-btn auth-gate-guest" id="authGateGuestBtn">👤 Continue as Guest</button>
+    </div>
+</div>
+
+<!-- LOGOUT CONFIRM MODAL (global, shown before any actual logout happens) -->
+<div class="logout-confirm-overlay" id="logoutConfirmOverlay"></div>
+<div class="logout-confirm-modal" id="logoutConfirmModal" role="alertdialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
+    <div class="logout-confirm-icon">⚠️</div>
+    <h3 id="logoutConfirmTitle">Confirm Logout</h3>
+    <p>Are you sure you want to log out?</p>
+    <div class="logout-confirm-actions">
+        <button type="button" class="logout-confirm-btn logout-confirm-cancel" id="logoutConfirmCancelBtn">Cancel</button>
+        <button type="button" class="logout-confirm-btn logout-confirm-confirm" id="logoutConfirmConfirmBtn">Log Out</button>
     </div>
 </div>

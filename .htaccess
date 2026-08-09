@@ -18,3 +18,20 @@ Options -Indexes
 <FilesMatch "\.(sql|env|log|bak|ini|md|gitignore|gitattributes)$">
     Require all denied
 </FilesMatch>
+
+# profile.html is a plain static file, so it can't send its own no-cache
+# headers via PHP the way the admin pages do (see the header() calls at
+# the top of admin_dashboard.php, manage_*.php, new_*.php). Without this,
+# a browser could serve it straight from disk/HTTP cache after logout --
+# same "Back button shows the stale logged-in page" hole, just via a
+# different caching layer than the back/forward-cache the pageshow guard
+# in scripts/home.js handles. Add any other protected static .html files
+# here if they show up later.
+<IfModule mod_headers.c>
+    <FilesMatch "^profile\.html$">
+        Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+        Header add Cache-Control "post-check=0, pre-check=0"
+        Header set Pragma "no-cache"
+        Header set Expires "Sat, 26 Jul 1997 05:00:00 GMT"
+    </FilesMatch>
+</IfModule>

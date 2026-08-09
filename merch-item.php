@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Merch Item</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -236,7 +236,7 @@ header("Expires: 0");
         </div>
     </div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         let currentItem = null;
 
@@ -433,8 +433,14 @@ header("Expires: 0");
                     qty: qty
                 });
 
-                msgDiv.style.color = '#00ff66';
-                msgDiv.textContent = `Added ${qty} to your cart.`;
+                // No inline "Added X to your cart" text here anymore --
+                // requestAddToCart() above already shows the floating
+                // toast (see showToast() in scripts/home.js), so this div
+                // is only ever used for the validation errors above (bad
+                // quantity / out of stock). Clear it on a successful add
+                // so a stale red error from an earlier attempt doesn't
+                // linger on screen once the add actually goes through.
+                msgDiv.textContent = '';
                 updateStockHint(item);
             });
         }

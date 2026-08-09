@@ -10,7 +10,7 @@
 
     <h1 class="title">Log In</h1> 
 
-    <form id="loginForm" method="post">
+    <form id="loginForm" method="post" autocomplete="off">
         <div class="usernameSection">
             <label for="username">Username:</label>
             <input type="text" name="username" id="username" autocomplete="off" required>
@@ -19,7 +19,7 @@
 
         <div class="passwordSection">
             <label for="password">Password:</label>
-            <input type="password" name="password" id="password" required>
+            <input type="password" name="password" id="password" autocomplete="new-password" required>
             <p id="passwordError"></p>
         </div>
 
@@ -33,6 +33,6 @@
 
     <div id="globalMessage" class="messagesScreen"></div>
 
-    <script src="./scripts/login-efects.js"></script>
+    <script src="./scripts/login-efects.js?v=1"></script>
 </body>
 </html>

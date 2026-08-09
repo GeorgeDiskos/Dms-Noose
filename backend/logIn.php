@@ -71,6 +71,10 @@ try {
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['username'] = $user['username'];
     $_SESSION['role'] = strtolower($user['role'] ?? 'user');
+    // Anchors for session_guard.php's idle/absolute timeout checks --
+    // see backend/session_guard.php.
+    $_SESSION['login_time'] = time();
+    $_SESSION['last_activity'] = time();
 
     $conn->prepare("DELETE FROM login_attempts WHERE ip_address = :ip")->execute([':ip' => $ip]);
 

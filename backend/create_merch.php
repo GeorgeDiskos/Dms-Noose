@@ -3,11 +3,9 @@ session_start();
 header('Content-Type: application/json');
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/csrf.php';
+require_once __DIR__ . '/session_guard.php';
 
-if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || strtolower($_SESSION['role'] ?? '') !== 'admin') {
-    echo json_encode(["success" => false, "message" => "Unauthorized access."]);
-    exit;
-}
+require_valid_session('admin');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(["success" => false, "message" => "Invalid request method."]);

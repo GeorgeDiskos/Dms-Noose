@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Beat Shop</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -270,7 +270,7 @@ header("Expires: 0");
         <div id="shopContent" class="beat-grid"></div>
     </div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         let beats = [];
 
@@ -280,7 +280,11 @@ header("Expires: 0");
             const cart = window.CyberCart.getCart();
             document.querySelectorAll('.btn-add-cart').forEach(btn => {
                 const id = Number(btn.dataset.id);
-                const inCart = cart.some(item => item.id === id);
+                // String()-normalized -- a cart restored from the DB (see
+                // mergeCartOnLogin()/get_cart.php in scripts/home.js)
+                // always comes back with string ids, even for beats whose
+                // id is a plain number everywhere else on this page.
+                const inCart = cart.some(item => String(item.id) === String(id));
                 btn.textContent = inCart ? '✓ IN CART' : 'ADD TO CART';
                 btn.classList.toggle('added', inCart);
             });

@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Games</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -227,7 +227,7 @@ header("Expires: 0");
 
     <div id="site-footer"></div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         fetch('./includes/footer.html', { cache: 'no-store' })
             .then(response => response.text())

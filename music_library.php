@@ -10,7 +10,7 @@ header("Expires: 0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CYBER-NET | Music Library</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -266,7 +266,7 @@ header("Expires: 0");
         <div id="libraryContent" class="playlist-grid"></div>
     </div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         async function loadLibrary() {
             const container = document.getElementById('libraryContent');

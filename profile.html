@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>User Profile</title>
-    <link rel="stylesheet" href="./styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="./styles/homeStyle.css?v=21">
     <style>
         .profile-container {
             background: rgba(13, 2, 33, 0.75);
@@ -96,7 +96,7 @@
         }
     </style>
 </head>
-<body>
+<body data-protected="true">
     <header id="global-navbar"></header>
 
     <main class="main-container">
@@ -120,7 +120,7 @@
 
     <div id="site-footer"></div>
 
-    <script src="./scripts/home.js?v=13"></script>
+    <script src="./scripts/home.js?v=21"></script>
     <script>
         // Προσέχω το session όταν φορτώνει η σελίδα
         function loadProfileData() {
@@ -131,15 +131,17 @@
                         document.getElementById('profileUsername').textContent = data.username;
                         document.getElementById('profileUserId').textContent = data.user_id;
                     } else {
-                        // Αν δεν είναι συνδεδεμένος, πήγαινε στο login
-                        window.location.href = './index.html';
+                        // Δεν είναι συνδεδεμένος -- replace(), όχι href=, ώστε
+                        // αυτό το (ήδη άκυρο) προφίλ να μη μείνει στο
+                        // history σαν επισκέψιμο βήμα.
+                        window.location.replace('./index.html');
                     }
                 })
                 .catch(err => console.error('Error loading profile:', err));
         }
 
         function logout() {
-            window.location.href = './backend/logout.php';
+            window.openLogoutConfirm();
         }
 
         function goHome() {

@@ -1,8 +1,16 @@
 <?php
 session_start();
-header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+header("Cache-Control: post-check=0, pre-check=0", false);
 header("Pragma: no-cache");
-header("Expires: 0");
+header("Expires: Sat, 26 Jul 1997 05:00:00 GMT");
+require_once __DIR__ . '/backend/session_guard.php';
+// See backend/session_guard.php -- wipes an idle/expired session
+// server-side BEFORE the role check below ever reads it, so a stale
+// session restored by the browser's own cookie jar can't render this
+// admin page.
+session_is_expired_and_destroy();
+
 $role = strtolower($_SESSION['role'] ?? 'user');
 if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !== 'admin') {
     header("Location: index.html");
@@ -18,7 +26,7 @@ $csrfToken = csrf_token();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo htmlspecialchars($csrfToken); ?>">
     <title>CYBER-NET | Warehouse Stock</title>
-    <link rel="stylesheet" href="styles/homeStyle.css?v=19">
+    <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {
             background: linear-gradient(135deg, #03001e 0%, #0d0221 100%);
@@ -508,7 +516,7 @@ $csrfToken = csrf_token();
         .btn-confirm-delete:hover { background: #cc0000; }
     </style>
 </head>
-<body>
+<body data-protected="true">
     <div id="global-navbar"></div>
 
     <div class="page-container">
@@ -580,7 +588,7 @@ $csrfToken = csrf_token();
         </div>
     </div>
 
-    <script src="scripts/home.js?v=13"></script>
+    <script src="scripts/home.js?v=21"></script>
     <script>
         let products = [];
         let deleteTargetId = null;
