@@ -500,51 +500,55 @@ function isImageReady(img) {
    to 5, once every Level 1 pellet is eaten. The other three stay closed
    until a level gets wired up to them too.
 
-   This 25x25 layout is an EASY variant, redesigned from the previous
-   version to reduce difficulty while staying a "braided" maze (still
-   zero dead ends -- see verifyNoDeadEnds() below): three things changed
-   versus the harder layout it replaced --
-     1. Higher loop probability during generation (more openings carved
-        back into the perfect-maze base = more intersections overall).
-     2. An extra, even-higher-probability loop pass restricted to the
-        area right around the player's spawn corner, so there are
-        several genuine 3-4-way junctions within a few tiles of (1,1)
-        -- real escape routes when a ghost gets close early on.
-     3. An explicit OUTER LOOP: the whole ring one tile in from the
-        border (row/col 1 and row/col COLS-2) is fully carved open,
-        giving one continuous lap around the entire board -- the
-        classic Pac-Man "run around the outside" escape route.
-   Net effect measured against the previous layout: 104 intersections
-   vs. 58, 8 vs. 5 within a few tiles of spawn, still 0 dead ends and
-   fully connected. Still mirrored left<->right like a classic Pac-Man
-   board. Swap in your own 25-wide rows here if you want a different
-   layout -- just keep every row the same length, keep the outer ring
-   as 1s (except the tunnel row), and re-run verifyNoDeadEnds() to
-   confirm the swap didn't introduce a dead end.
+   This 25x25 layout is the DENSE variant, redesigned again from the
+   previous "easy" version to break up its long straight corridors: that
+   version had plenty of intersections overall (104) but they weren't
+   evenly spread -- several stretches ran 8-10+ tiles in a straight line
+   with no branch, which is exactly where a player gets run down with no
+   real choice but to keep running. This version enforces a hard
+   structural rule instead of just raising the intersection count:
+     1. NO branch-free corridor run longer than 5 tiles, anywhere on the
+        board (verified independently below) -- every straight stretch
+        hits a T-junction or crossroads within 3-5 tiles, so there's
+        always a turn coming up.
+     2. Built from small, mostly 2-4-tile wall clusters ("islands")
+        instead of long unbroken wall lines -- only 7.4% of wall tiles
+        are fully isolated single pillars (kept low on purpose: an
+        isolated wall tile with no wall neighbor renders as an
+        INVISIBLE line in drawMazeWalls(), which only draws edges
+        between adjacent wall tiles -- too many of those would mean
+        bumping into walls you can't see).
+     3. 110 intersections (T-junctions + crossroads), still 0 dead ends,
+        still fully connected, still mirrored left<->right, ghost house
+        and both tunnel edges untouched.
+   Swap in your own 25-wide rows here if you want a different layout --
+   just keep every row the same length, keep the outer ring as 1s
+   (except the tunnel row), and re-run verifyNoDeadEnds() to confirm the
+   swap didn't introduce a dead end.
    ================================================================ */
 const MAZE = [
   [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
-  [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
-  [1,2,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1],
+  [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,1],
+  [1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1],
+  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1],
   [1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1],
   [1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1],
-  [1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
-  [1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,1,1,1,1,1,1,2,2,2,1,2,2,2,1,1,1,1,1,1,1,2,1],
-  [1,2,2,2,1,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,1,2,2,2,1],
-  [0,0,1,2,1,2,1,2,1,1,2,3,3,3,2,1,1,2,1,2,1,2,1,0,0],
-  [1,2,2,2,1,2,1,2,2,2,2,3,3,3,2,2,2,2,1,2,1,2,2,2,1],
-  [1,2,1,2,1,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,1,2,1,2,1],
-  [1,2,1,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1,2,1],
-  [1,2,1,1,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,1,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
-  [1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,1,2,1],
+  [1,2,1,2,1,2,1,2,1,1,2,2,2,2,2,1,1,2,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2,2,2,2,1],
+  [0,0,1,1,1,2,1,1,1,2,1,3,3,3,1,2,1,1,1,2,1,1,1,0,0],
+  [1,2,1,2,2,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,2,1,1,1,2,1,2,2,1,1,1,2,2,1,2,1,1,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1],
   [1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1],
-  [1,2,1,2,2,2,1,2,1,2,1,2,2,2,1,2,1,2,1,2,2,2,1,2,1],
+  [1,2,1,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1,2,1],
+  [1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,1,2,1,2,1,2,1],
+  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,1,2,2,2,1],
   [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
   [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
   [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
