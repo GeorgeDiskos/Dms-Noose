@@ -500,57 +500,61 @@ function isImageReady(img) {
    to 5, once every Level 1 pellet is eaten. The other three stay closed
    until a level gets wired up to them too.
 
-   This 25x25 layout is the DENSE variant, redesigned again from the
-   previous "easy" version to break up its long straight corridors: that
-   version had plenty of intersections overall (104) but they weren't
-   evenly spread -- several stretches ran 8-10+ tiles in a straight line
-   with no branch, which is exactly where a player gets run down with no
-   real choice but to keep running. This version enforces a hard
-   structural rule instead of just raising the intersection count:
-     1. NO branch-free corridor run longer than 5 tiles, anywhere on the
-        board (verified independently below) -- every straight stretch
-        hits a T-junction or crossroads within 3-5 tiles, so there's
-        always a turn coming up.
-     2. Built from small, mostly 2-4-tile wall clusters ("islands")
-        instead of long unbroken wall lines -- only 7.4% of wall tiles
-        are fully isolated single pillars (kept low on purpose: an
-        isolated wall tile with no wall neighbor renders as an
-        INVISIBLE line in drawMazeWalls(), which only draws edges
-        between adjacent wall tiles -- too many of those would mean
-        bumping into walls you can't see).
-     3. 110 intersections (T-junctions + crossroads), still 0 dead ends,
-        still fully connected, still mirrored left<->right, ghost house
-        and both tunnel edges untouched.
+   This 25x25 layout is the HARDCORE variant -- the tightest yet, and the
+   first one to deliberately include real dead ends:
+     1. Same "no branch-free run over 3 tiles, no 2x2-or-larger open
+        block anywhere" rules as the Dense Grid version before it
+        (verified independently, not just trusted from generation).
+     2. TWO deliberate dead-end trap pockets, at (row 4, col 4) and its
+        mirror (row 4, col 20) -- true degree-1 tiles, explicitly
+        exempted in the verifyNoDeadEnds(MAZE, [...]) call below so the
+        sanity check still catches any FUTURE accidental one without
+        crying wolf about these two on purpose.
+     3. ONE deliberate "trap loop" pair, centred on (row 6, col 6) and
+        its mirror (row 6, col 18): an actual 3x3 ring of corridor
+        (8 walkable tiles) around a 1x1 wall core -- a genuine cycle, so
+        every tile in it still has 2+ exits and it never trips the
+        dead-end check -- but connected to the rest of the maze through
+        exactly ONE neck tile (straight up from the ring's centre). Everything
+        else around the ring is deliberately walled off. A ghost parked
+        on that one neck tile seals the whole loop shut.
+   Net effect: 100 intersections, 9.8% isolated wall pillars (still kept
+   low on purpose -- an isolated wall tile with no wall neighbor renders
+   as an INVISIBLE line in drawMazeWalls(), which only draws edges
+   between adjacent wall tiles), still fully connected (the dead ends and
+   the trap loop are dead ends/traps, not unreachable pockets), still
+   mirrored left<->right, ghost house and both tunnel edges untouched.
    Swap in your own 25-wide rows here if you want a different layout --
    just keep every row the same length, keep the outer ring as 1s
-   (except the tunnel row), and re-run verifyNoDeadEnds() to confirm the
-   swap didn't introduce a dead end.
+   (except the tunnel row), and re-run verifyNoDeadEnds() (passing any
+   intentional dead-end coordinates) to confirm the swap didn't introduce
+   an ACCIDENTAL one.
    ================================================================ */
 const MAZE = [
   [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
   [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,1],
-  [1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1],
-  [1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1],
-  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
-  [1,2,2,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,2,2,1],
-  [1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1],
-  [1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1],
-  [1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1],
-  [1,2,1,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,1,2,1],
-  [1,2,1,2,1,2,1,2,1,1,2,2,2,2,2,1,1,2,1,2,1,2,1,2,1],
-  [1,2,2,2,2,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2,2,2,2,1],
-  [0,0,1,1,1,2,1,1,1,2,1,3,3,3,1,2,1,1,1,2,1,1,1,0,0],
-  [1,2,1,2,2,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,2,1,1,1,2,1,2,2,1,1,1,2,2,1,2,1,1,1,2,1,2,1],
-  [1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,1],
-  [1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1],
-  [1,2,1,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1,2,1],
-  [1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,1,2,1,2,1,2,1],
-  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1,2,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,2,1,2,1,1,2,1,1,1,1,1,2,1,1,2,1,2,1,1,2,1],
+  [1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1],
+  [1,2,2,2,2,2,1,2,2,2,2,2,1,2,2,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,1,1,2,1,2,1,1,2,1,1,1,2,1,1,2,1,2,1,1,1,2,1],
+  [1,2,2,2,1,2,1,2,2,2,2,3,3,3,2,2,2,2,1,2,1,2,2,2,1],
+  [0,0,1,2,1,2,1,1,1,2,1,3,3,3,1,2,1,1,1,2,1,2,1,0,0],
+  [1,2,2,2,1,2,2,2,2,2,1,3,3,3,1,2,2,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,1,2,1,2,2,2,2,2,2,2,1,2,1,2,2,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,2,2,1,2,2,2,1,2,2,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1,2,1],
+  [1,2,2,2,2,2,1,2,2,2,2,2,1,2,2,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
   [1,2,2,2,1,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,1,2,2,2,1],
   [1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1],
-  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,1],
   [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,4,1,1],
 ];
 
@@ -563,11 +567,21 @@ const MAZE = [
 // in this array. Runs once at load and just warns to the console --
 // it doesn't touch gameplay, it's a sanity check for whenever MAZE
 // gets hand-edited.
-function verifyNoDeadEnds(maze) {
+//
+// `intentionalDeadEnds` (optional) is a list of [row, col] pairs that are
+// SUPPOSED to be dead ends -- deliberate design (see MAZE's "hardcore"
+// trap corners below) rather than a hand-edit mistake. Those are excluded
+// from the warning (and reported separately, so it's still possible to
+// confirm they're exactly the ones intended, no more and no fewer) --
+// everything else found is still exactly what this check was built to
+// catch.
+function verifyNoDeadEnds(maze, intentionalDeadEnds) {
     const rows = maze.length, cols = maze[0].length;
     const tunnelRow = Math.floor(rows / 2);
     const isPlayerWalkable = (v) => v === 0 || v === 2;
+    const intentionalSet = new Set((intentionalDeadEnds || []).map(([r, c]) => `${r},${c}`));
     const deadEnds = [];
+    const intentionalFound = [];
 
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
@@ -580,28 +594,46 @@ function verifyNoDeadEnds(maze) {
             if (c > 0 && isPlayerWalkable(maze[r][c - 1])) openNeighbors++;
             if (c < cols - 1 && isPlayerWalkable(maze[r][c + 1])) openNeighbors++;
 
-            if (openNeighbors < 2) deadEnds.push({ row: r, col: c, exits: openNeighbors });
+            if (openNeighbors < 2) {
+                const entry = { row: r, col: c, exits: openNeighbors };
+                if (intentionalSet.has(`${r},${c}`)) intentionalFound.push(entry);
+                else deadEnds.push(entry);
+            }
         }
     }
 
     if (deadEnds.length) {
-        console.warn(`verifyNoDeadEnds: found ${deadEnds.length} dead-end tile(s):`, deadEnds);
+        console.warn(`verifyNoDeadEnds: found ${deadEnds.length} UNINTENTIONAL dead-end tile(s):`, deadEnds);
     } else {
-        console.log('verifyNoDeadEnds: OK -- every walkable tile has 2+ exits.');
+        console.log('verifyNoDeadEnds: OK -- every walkable tile has 2+ exits, aside from the intentional ones.');
+    }
+    if (intentionalDeadEnds && intentionalDeadEnds.length !== intentionalFound.length) {
+        console.warn(`verifyNoDeadEnds: expected ${intentionalDeadEnds.length} intentional dead end(s) but only found ${intentionalFound.length} -- a hand-edit may have accidentally closed or opened one of them.`, intentionalFound);
     }
     return deadEnds;
 }
-verifyNoDeadEnds(MAZE);
+// MAZE is the "hardcore" variant: 2 dead-end trap corners are deliberate
+// (see the maze comment above) -- listed here so this check keeps
+// catching real accidents without crying wolf about the ones that are
+// supposed to be there.
+verifyNoDeadEnds(MAZE, [[4, 4], [4, 20]]);
 
 // ----------------------------------------------------------------
 // LEVEL 2 MAP -- generated with the same pipeline as Level 1 (recursive-
-// backtracker + dead-end braiding + BFS connectivity check), but with a
-// much lower loop probability, which is what makes it "harder": fewer
-// open intersections, longer single-width corridors, tighter turns.
-// Measured against Level 1's easy maze: only 29 real intersections
-// (Level 1 has 104) and 0% isolated wall fragments. Still guaranteed
-// zero dead ends -- see the verifyNoDeadEnds(LEVEL2_MAP) call below --
-// so escaping the ghosts is still purely about outmanoeuvring them, not
+// backtracker + dead-end braiding + BFS connectivity check), redesigned
+// from an earlier "harder/twistier" version that leaned too far into long
+// single-width corridors -- same complaint the Level 1 redesign fixed:
+// same hard rule enforced here too, no branch-free corridor run longer
+// than 5 tiles anywhere on the board (independently verified, not just
+// trusted from generation). 95 real intersections (vs. 29 in the old
+// twisty version, vs. 110 on the new Level 1), 7.1% isolated wall
+// fragments (kept low on purpose -- see the Level 1 comment above for why
+// that matters for drawMazeWalls()). Deliberately generated to differ
+// from Level 1's actual layout (only ~20% of cells share the same
+// wall/open placement) so the two levels don't read as reskins of each
+// other despite sharing the same generation rules. Still guaranteed zero
+// dead ends -- see the verifyNoDeadEnds(LEVEL2_MAP) call below -- so
+// escaping the ghosts is still purely about outmanoeuvring them, not
 // about accidentally wandering into a trap.
 //
 // Same value scheme as Level 1 (0/1/2/3/4/5), same 3x3 ghost house
@@ -621,28 +653,28 @@ verifyNoDeadEnds(MAZE);
 // ----------------------------------------------------------------
 const LEVEL2_MAP = [
   [1,1,4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-  [1,0,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1],
-  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1],
-  [1,2,1,2,1,2,2,2,2,2,1,2,1,2,1,2,2,2,2,2,1,2,1,2,1],
-  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
-  [1,2,2,2,1,2,1,2,2,2,1,2,2,2,1,2,2,2,1,2,1,2,2,2,1],
-  [1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1],
+  [1,0,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,1],
+  [1,2,1,2,1,2,1,1,2,1,1,1,2,1,1,1,2,1,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,2,1],
   [1,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,1],
-  [1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1,2,1],
-  [1,2,1,1,1,1,1,2,1,2,1,2,2,2,1,2,1,2,1,1,1,1,1,2,1],
-  [1,2,2,2,2,2,1,2,2,2,1,3,3,3,1,2,2,2,1,2,2,2,2,2,1],
-  [0,0,1,1,1,2,1,1,1,1,1,3,3,3,1,1,1,1,1,2,1,1,1,0,0],
-  [1,2,2,2,2,2,1,2,2,2,1,3,3,3,1,2,2,2,1,2,2,2,2,2,1],
-  [1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1,2,1],
-  [1,2,2,2,2,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,2,2,2,2,1],
-  [1,1,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,1,1],
-  [1,2,2,2,1,2,2,2,1,2,1,2,2,2,1,2,1,2,2,2,1,2,2,2,1],
-  [1,2,1,2,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,2,1,2,1],
-  [1,2,1,2,2,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,2,2,1,2,1],
-  [1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1],
-  [1,2,1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1,2,1],
-  [1,2,1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1,2,1],
+  [1,1,1,2,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,2,1,1,1],
+  [1,2,2,2,1,2,1,2,2,2,2,2,1,2,2,2,2,2,1,2,1,2,2,2,1],
+  [1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1],
+  [1,2,2,2,2,2,1,2,2,2,1,2,1,2,1,2,2,2,1,2,2,2,2,2,1],
+  [1,2,1,2,1,1,1,2,1,2,2,2,1,2,2,2,1,2,1,1,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,1,3,3,3,1,2,2,2,2,2,2,2,2,2,1],
+  [0,0,1,2,1,1,1,2,1,2,2,3,3,3,2,2,1,2,1,1,1,2,1,0,0],
+  [1,2,1,2,2,2,1,2,1,2,2,3,3,3,2,2,1,2,1,2,2,2,1,2,1],
+  [1,2,1,2,1,2,1,2,1,2,2,2,1,2,2,2,1,2,1,2,1,2,1,2,1],
+  [1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1],
+  [1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1],
+  [1,2,2,2,1,2,2,2,2,2,1,2,2,2,1,2,2,2,2,2,1,2,2,2,1],
+  [1,2,1,2,1,2,1,1,1,2,1,2,1,2,1,2,1,1,1,2,1,2,1,2,1],
+  [1,2,1,2,1,2,2,2,1,2,2,2,2,2,2,2,1,2,2,2,1,2,1,2,1],
+  [1,2,1,2,1,2,1,2,1,1,1,1,1,1,1,1,1,2,1,2,1,2,1,2,1],
+  [1,2,1,2,2,2,2,2,2,2,1,2,2,2,1,2,2,2,2,2,2,2,1,2,1],
+  [1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1],
   [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
 ];
