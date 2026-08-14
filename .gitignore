@@ -1,0 +1,9 @@
+# Real DB credentials -- never commit this. See config.example.php for
+# the template; copy it to config.php locally and fill in real values.
+backend/config/config.php
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
