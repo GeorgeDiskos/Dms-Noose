@@ -390,7 +390,7 @@ let TILE_SIZE = 32;
 const COLORS = {
     background:   '#000000',
     // Note: wall colours live in LEVEL1_WALL_COLORS (pink/purple/blue
-    // gradient) instead of here -- see drawMazeWalls().
+    // gradient) instead of here -- see drawWalls().
     pellet:       '#f5edc9',  // cream/yellow pellet
     ghostHouse:   '#ff0055',  // ghost house outline colour
     player:       '#ffe94d',
@@ -500,8 +500,10 @@ function isImageReady(img) {
    to 5, once every Level 1 pellet is eaten. The other three stay closed
    until a level gets wired up to them too.
 
-   This 25x25 layout is the HARDCORE variant -- the tightest yet, and the
-   first one to deliberately include real dead ends:
+   This 25x25 layout is the HARDCORE variant -- narrow 1-tile-wide
+   corridors throughout, no open rooms/blocks anywhere (the classic
+   open-room redesign that briefly lived here read as too open in
+   practice, so this reverts back to the tight, twisty original):
      1. Same "no branch-free run over 3 tiles, no 2x2-or-larger open
         block anywhere" rules as the Dense Grid version before it
         (verified independently, not just trusted from generation).
@@ -520,8 +522,9 @@ function isImageReady(img) {
         on that one neck tile seals the whole loop shut.
    Net effect: 100 intersections, 9.8% isolated wall pillars (still kept
    low on purpose -- an isolated wall tile with no wall neighbor renders
-   as an INVISIBLE line in drawMazeWalls(), which only draws edges
-   between adjacent wall tiles), still fully connected (the dead ends and
+   as an INVISIBLE line in the 'lines'/'dashed' wall styles (see
+   drawWalls()), which only draw edges between adjacent wall tiles;
+   Level 1 uses 'lines'), still fully connected (the dead ends and
    the trap loop are dead ends/traps, not unreachable pockets), still
    mirrored left<->right, ghost house and both tunnel edges untouched.
    Swap in your own 25-wide rows here if you want a different layout --
@@ -628,7 +631,9 @@ verifyNoDeadEnds(MAZE, [[4, 4], [4, 20]]);
 // trusted from generation). 95 real intersections (vs. 29 in the old
 // twisty version, vs. 110 on the new Level 1), 7.1% isolated wall
 // fragments (kept low on purpose -- see the Level 1 comment above for why
-// that matters for drawMazeWalls()). Deliberately generated to differ
+// that matters for drawWalls(); Level 2's 'dashed' style is also
+// segment-based, so the same "isolated tile is invisible" concern still
+// applies here). Deliberately generated to differ
 // from Level 1's actual layout (only ~20% of cells share the same
 // wall/open placement) so the two levels don't read as reskins of each
 // other despite sharing the same generation rules. Still guaranteed zero
@@ -832,6 +837,11 @@ function drawMap() {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    // Behind everything else -- only actually draws anything on a level
+    // whose LEVEL_VISUAL_STYLES entry picked 'grid' (see drawWalls() and
+    // its neighbours above for the full per-level style system).
+    drawBackgroundGridEffect();
+
     // Ghost house fill + pellets first (background layer, under the wall lines).
     for (let row = 0; row < ROWS; row++) {
         for (let col = 0; col < COLS; col++) {
@@ -850,11 +860,10 @@ function drawMap() {
         }
     }
 
-    // Walls are a network of thin neon lines running through the CENTRE of
-    // every wall tile, connected on to the centre of each wall neighbour —
-    // not boxes, not tile boundaries. A chain of wall tiles reads as one
-    // continuous glowing line, like a circuit-board trace.
-    drawMazeWalls();
+    // Walls: which technique draws them (thin centre-line network,
+    // filled blocks, dashed circuit-board traces, or rounded blocks)
+    // depends on the active level's style -- see drawWalls() above.
+    drawWalls();
     drawGhostHouseOutline();
 }
 
@@ -895,28 +904,96 @@ const LEVEL2_WALL_COLORS = {
     lime: '#CCFF00', // Neon Lime / Yellow-Green
 };
 
-// Which level's maze/palette is currently active. drawMazeWalls() reads
-// this to pick LEVEL1_WALL_COLORS vs LEVEL2_WALL_COLORS; enterLevel()/
-// returnToHub() (section 7b) are what actually change this as the
-// player moves between the Hub and its sub-levels.
+// Which level's maze/palette is currently active. drawWalls() reads
+// this to pick LEVEL1_WALL_COLORS vs LEVEL2_WALL_COLORS (and, below,
+// which STYLE to draw them in); enterLevel()/returnToHub() (section 7b)
+// are what actually change this as the player moves between the Hub and
+// its sub-levels.
 let currentLevel = 1;
 
-// drawMazeWalls() -- Connected Wall Rendering Algorithm: for every wall
-// tile, look at its centre, then at the centres of its right/down
-// neighbours (checking only those two directions is enough — the
-// left/up connections are the same segments already added from the
-// other tile's point of view, so this avoids drawing every line
-// twice). Any pair of wall tiles that touch get a straight
-// ctx.lineTo() between their centres, all sharing the one canvas-wide
-// gradient below.
-function drawMazeWalls() {
-    const segments = [];
+// ----------------------------------------------------------------
+// DYNAMIC NEON LEVEL STYLES -- each level picks a wall-rendering STYLE
+// (the actual technique used to draw wall tiles -- see the four
+// drawWallsStyle*() functions below) and an optional BACKGROUND EFFECT,
+// completely independent of its colour palette (still LEVEL1_WALL_COLORS
+// / LEVEL2_WALL_COLORS, untouched). Adding a Level 3 later is just
+// another entry here, same as LEVEL_MAPS/HUB_PORTAL_ROUTES already work.
+//
+//   wallStyle:
+//     'lines'   -- Style A: glowing centre-to-centre stroke lines (the
+//                  original look every earlier maze redesign this
+//                  session was built and verified against -- Level 1
+//                  keeps it so the Hub stays visually familiar).
+//     'blocks'  -- Style B: solid dark fillRect() per wall tile + a
+//                  neon strokeRect() border.
+//     'dashed'  -- Style C: the same centre-line network as 'lines', but
+//                  dashed (setLineDash) with glowing dots at genuine
+//                  wall junctions (3+ wall neighbours) -- reads like
+//                  circuit-board traces and solder points. Level 2 uses
+//                  this -- fits its cyan/lime "harder" identity.
+//     'rounded' -- Style D: like 'blocks', but ctx.roundRect() corners
+//                  instead of sharp ones.
+//
+//   background: 'grid' (a faint, slowly-drifting synthwave grid drawn
+//               BEHIND the maze), 'scanlines' (a subtle CRT overlay
+//               drawn on TOP of everything, last), or 'none'.
+// ----------------------------------------------------------------
+const LEVEL_VISUAL_STYLES = {
+    1: { wallStyle: 'lines',  background: 'grid' },
+    2: { wallStyle: 'dashed', background: 'scanlines' },
+};
+const DEFAULT_VISUAL_STYLE = { wallStyle: 'lines', background: 'none' };
 
+function getActiveVisualStyle() {
+    return LEVEL_VISUAL_STYLES[currentLevel] || DEFAULT_VISUAL_STYLE;
+}
+
+// Same [colorA, transition, colorB, transition] repeating diagonal
+// gradient every style below shares -- one gradient object built once
+// per frame, reused for whichever style is active, so every style still
+// reads as the SAME level identity, just drawn a different way. One
+// full A->mid->B->mid cycle spans CYCLE_LENGTH_TILES tiles (aim for the
+// 2-4 range) rather than one slow fade end-to-end, so the wave stays
+// dense and synthwave-y. Stop positions come from TILE_SIZE/canvas size
+// rather than hardcoded, so this stays correct across any resize.
+function buildWallGradient(colorA, colorMid, colorB) {
+    const CYCLE_LENGTH_TILES = 3;
+    const diagonalLength = Math.hypot(canvas.width, canvas.height);
+    const cycleLengthPx = TILE_SIZE * CYCLE_LENGTH_TILES;
+    const cycleCount = Math.max(1, Math.round(diagonalLength / cycleLengthPx));
+
+    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    const CYCLE_PATTERN = [colorA, colorMid, colorB, colorMid];
+    const totalStops = cycleCount * CYCLE_PATTERN.length + 1; // +1 closes the very last cycle back on colorA at offset 1
+    for (let i = 0; i < totalStops; i++) {
+        gradient.addColorStop(i / (totalStops - 1), CYCLE_PATTERN[i % CYCLE_PATTERN.length]);
+    }
+    return gradient;
+}
+
+// drawWalls(level) -- the dynamic style switch. Defaults to the live
+// currentLevel (every real call site just does drawWalls()), but takes
+// an explicit level so e.g. a future level-select screen could preview
+// a style without actually switching the game into that level.
+//
+// Builds the wall-tile list and the centre-to-centre segment list ONCE
+// (every style below works from one or both of these instead of
+// re-scanning the grid itself), then hands off to whichever
+// drawWallsStyle*() the active level picked.
+function drawWalls(level = currentLevel) {
+    const style = LEVEL_VISUAL_STYLES[level] || DEFAULT_VISUAL_STYLE;
+    const activeColors = level === 2
+        ? [LEVEL2_WALL_COLORS.cyan, LEVEL2_WALL_COLORS.mint, LEVEL2_WALL_COLORS.lime]
+        : [LEVEL1_WALL_COLORS.pink, LEVEL1_WALL_COLORS.purple, LEVEL1_WALL_COLORS.blue];
+    const [colorA, colorMid, colorB] = activeColors;
+
+    const wallTiles = [];
+    const segments = [];
     for (let row = 0; row < ROWS; row++) {
         for (let col = 0; col < COLS; col++) {
             if (!isWallTile(row, col)) continue;
+            wallTiles.push({ row, col });
             const center = tileCenter(row, col);
-
             if (isWallTile(row, col + 1)) {
                 const n = tileCenter(row, col + 1);
                 segments.push([center.x, center.y, n.x, n.y]);
@@ -927,51 +1004,50 @@ function drawMazeWalls() {
             }
         }
     }
+    if (!wallTiles.length) return;
 
-    if (!segments.length) return;
+    const wallGradient = buildWallGradient(colorA, colorMid, colorB);
 
-    // ---- Dynamic Level Styling Switch ----
-    // Same [colorA, transition, colorB, transition] repeating structure
-    // for every level -- only which three actual colours get plugged in
-    // changes. Level 1: Pink -> Purple -> Blue. Level 2: Cyan -> Mint ->
-    // Lime. Adding a Level 3 later is just another branch here (or a
-    // small currentLevel -> palette lookup table, once there are enough
-    // levels to make that worth it).
-    const activeColors = currentLevel === 2
-        ? [LEVEL2_WALL_COLORS.cyan, LEVEL2_WALL_COLORS.mint, LEVEL2_WALL_COLORS.lime]
-        : [LEVEL1_WALL_COLORS.pink, LEVEL1_WALL_COLORS.purple, LEVEL1_WALL_COLORS.blue];
-    const [colorA, colorMid, colorB] = activeColors;
+    // Dynamic Glow Intensity -- shadowBlur breathes a few px up and down
+    // every frame (recomputed here, each call, from a continuous
+    // Date.now()-driven wave) instead of sitting at one fixed value, so
+    // the walls read as "alive" rather than static. Same Date.now()/N
+    // sine-wave idiom already used elsewhere in this file for pulsing
+    // (see drawGodModeAura(), drawDoorTile()) -- kept consistent rather
+    // than introducing a second, separately-updated timer variable for
+    // the same "make it pulse" job.
+    const glowPulse = Math.sin(Date.now() / 400) * 2.5; // +/-2.5px
+    const baseGlow = 10 + glowPulse;
 
-    // ---- Global Gradient Instance (created once, before the draw loop) ----
-    // Still one diagonal gradient (top-left -> bottom-right) across the
-    // whole canvas, but instead of a single colorA->mid->colorB sweep,
-    // the [A, mid, B, mid] pattern repeats many times along that same
-    // diagonal -- one full cycle every CYCLE_LENGTH_TILES tiles, so the
-    // wave stays dense and synthwave-y instead of one slow fade
-    // end-to-end. Stop positions are computed from TILE_SIZE/canvas size
-    // rather than hardcoded, so this stays correct across any resize.
-    const CYCLE_LENGTH_TILES = 3; // one A->mid->B->mid->A cycle spans ~this many tiles (aim for the 2-4 range)
-    const diagonalLength = Math.hypot(canvas.width, canvas.height);
-    const cycleLengthPx = TILE_SIZE * CYCLE_LENGTH_TILES;
-    const cycleCount = Math.max(1, Math.round(diagonalLength / cycleLengthPx));
-
-    const wallGradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    const CYCLE_PATTERN = [colorA, colorMid, colorB, colorMid];
-    const totalStops = cycleCount * CYCLE_PATTERN.length + 1; // +1 closes the very last cycle back on colorA at offset 1
-    for (let i = 0; i < totalStops; i++) {
-        wallGradient.addColorStop(i / (totalStops - 1), CYCLE_PATTERN[i % CYCLE_PATTERN.length]);
+    switch (style.wallStyle) {
+        case 'blocks':
+            drawWallsStyleBlocks(wallTiles, wallGradient, colorMid, baseGlow);
+            break;
+        case 'dashed':
+            drawWallsStyleDashed(segments, wallTiles, wallGradient, colorMid, baseGlow);
+            break;
+        case 'rounded':
+            drawWallsStyleRounded(wallTiles, wallGradient, colorMid, baseGlow);
+            break;
+        case 'lines':
+        default:
+            drawWallsStyleLines(segments, wallGradient, colorMid, baseGlow);
+            break;
     }
+}
 
-    // ---- Stroke style + glow, set ONCE for the whole batch ----
+// ---- Style A: Classic Lines -- glowing centre-to-centre stroke lines,
+// one batched path/stroke for the whole maze (unchanged from the
+// original single-style renderer this replaces). ----
+function drawWallsStyleLines(segments, gradient, glowColor, glowBlur) {
     ctx.save();
-    ctx.strokeStyle = wallGradient;
-    ctx.shadowColor = colorMid;
-    ctx.shadowBlur = 10;
+    ctx.strokeStyle = gradient;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // ---- Single batch: every segment in ONE path, ONE stroke() ----
     ctx.beginPath();
     for (const [x1, y1, x2, y2] of segments) {
         ctx.moveTo(x1, y1);
@@ -981,14 +1057,147 @@ function drawMazeWalls() {
     ctx.restore();
 }
 
+// ---- Style B: Solid Filled Blocks -- each wall tile becomes its own
+// small dark block with a glowing neon border, a couple of pixels of
+// padding on every side so adjacent blocks stay visually distinct
+// instead of merging into one slab. ----
+function drawWallsStyleBlocks(wallTiles, gradient, glowColor, glowBlur) {
+    const PADDING = 2;
+    ctx.save();
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+    ctx.fillStyle = 'rgba(6, 4, 20, 0.92)'; // near-black -- the glowing border does the talking, not the fill
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = 2;
+    for (const { row, col } of wallTiles) {
+        const x = col * TILE_SIZE + PADDING;
+        const y = row * TILE_SIZE + PADDING;
+        const size = TILE_SIZE - PADDING * 2;
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeRect(x, y, size, size);
+    }
+    ctx.restore();
+}
+
+// ---- Style C: Dashed / Circuit Board -- the same centre-line network
+// as Style A, but dashed, plus a glowing filled dot at every genuine
+// wall JUNCTION (a wall tile with 3 or more wall neighbours -- a T or +
+// shape), reading like solder points/vias on a circuit board. ----
+function drawWallsStyleDashed(segments, wallTiles, gradient, glowColor, glowBlur) {
+    ctx.save();
+    ctx.strokeStyle = gradient;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([5, 5]);
+
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of segments) {
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]); // reset -- every other draw call in this file assumes solid lines
+
+    ctx.fillStyle = gradient;
+    for (const { row, col } of wallTiles) {
+        let wallNeighbors = 0;
+        if (isWallTile(row - 1, col)) wallNeighbors++;
+        if (isWallTile(row + 1, col)) wallNeighbors++;
+        if (isWallTile(row, col - 1)) wallNeighbors++;
+        if (isWallTile(row, col + 1)) wallNeighbors++;
+        if (wallNeighbors < 3) continue;
+        const { x, y } = tileCenter(row, col);
+        ctx.beginPath();
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+// ---- Style D: Rounded Neon -- like Style B, but roundRect() corners.
+// Falls back to a sharp rect on the rare engine without roundRect()
+// support, rather than throwing. ----
+function drawWallsStyleRounded(wallTiles, gradient, glowColor, glowBlur) {
+    const PADDING = 2;
+    const RADIUS = 6;
+    ctx.save();
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+    ctx.fillStyle = 'rgba(6, 4, 20, 0.85)';
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = 2.5;
+    for (const { row, col } of wallTiles) {
+        const x = col * TILE_SIZE + PADDING;
+        const y = row * TILE_SIZE + PADDING;
+        const size = TILE_SIZE - PADDING * 2;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(x, y, size, size, RADIUS);
+        } else {
+            ctx.rect(x, y, size, size);
+        }
+        ctx.fill();
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// ---- Background effects -- both check the ACTIVE level's style
+// themselves and no-op if they're not the chosen effect, so drawMap()
+// can just call both, unconditionally, at the two points in the pipeline
+// they each need to run (grid BEHIND the maze, scanlines on top of
+// everything, last). ----
+
+// A faint, slowly-drifting grid of Level 1's own mid-tone purple, low
+// enough opacity to stay a background detail instead of competing with
+// the maze. Drifts diagonally via a Date.now()-based offset that wraps
+// every `spacing` px, so the motion loops seamlessly forever.
+function drawBackgroundGridEffect() {
+    if (getActiveVisualStyle().background !== 'grid') return;
+
+    const spacing = TILE_SIZE * 2;
+    const drift = (Date.now() / 40) % spacing;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(128, 83, 236, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -spacing + drift; x < canvas.width + spacing; x += spacing) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+    }
+    for (let y = -spacing + drift; y < canvas.height + spacing; y += spacing) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+// A subtle CRT scanline overlay -- a translucent 1px dark line every 3px
+// down the whole canvas, drawn dead last so it sits over the map,
+// characters and HUD alike, same as a real screen's scanlines would.
+function drawScanlineOverlayEffect() {
+    if (getActiveVisualStyle().background !== 'scanlines') return;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+    for (let y = 0; y < canvas.height; y += 3) {
+        ctx.fillRect(0, y, canvas.width, 1);
+    }
+    ctx.restore();
+}
+
 function isGhostHouseTile(row, col) {
     if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
     return MAZE[row][col] === 3;
 }
 
-// A boundary-edge-tracing pass (distinct from drawMazeWalls()'s
-// centre-to-centre line network), just for the ghost house block so it
-// still reads as an enclosed room.
+// A boundary-edge-tracing pass (distinct from drawWalls()'s per-style
+// wall rendering), just for the ghost house block so it still reads as
+// an enclosed room.
 function drawGhostHouseOutline() {
     const edges = [];
     for (let row = 0; row < ROWS; row++) {
@@ -1517,19 +1726,23 @@ let currentPortalKey = null;
 // destination via loadLevelState() (fresh or resumed, whichever
 // applies), then repositions the player + every ghost via the same
 // respawnPositions() a life loss already uses -- which also restarts
-// their release timers and plays the 3-2-1-GO! countdown, so the swap
-// reads as an intentional "entering a level" beat rather than a jarring
-// instant teleport. Score and lives are never touched here, and the
-// requestAnimationFrame loop never stops.
+// their release timers. The 3-2-1-GO! countdown only plays the FIRST
+// time this level is ever entered in this run (checked here, BEFORE
+// loadLevelState() flips isVisited to true) -- re-entering a level
+// you've already started (e.g. walking back in after clearing it once)
+// resumes play immediately instead of freezing again. Score and lives
+// are never touched here, and the requestAnimationFrame loop never stops.
 function enterLevel(levelNumber, portalKey) {
     if (!LEVEL_MAPS[levelNumber]) return; // no map built for this destination yet -- door stays inert
+
+    const isFirstVisit = !(levelStates[levelNumber] && levelStates[levelNumber].isVisited);
 
     saveLevelState(currentLevel);
     currentPortalKey = portalKey;
     loadLevelState(levelNumber);
 
     running = true;
-    respawnPositions(); // player + every ghost back to their spawn tiles, release timers reset, 3-2-1-GO! countdown restarted
+    respawnPositions(isFirstVisit); // player + every ghost back to their spawn tiles, release timers reset; countdown only on a first-ever visit
     msgEl.textContent = `LEVEL ${currentLevel}!`;
 }
 
@@ -1543,13 +1756,19 @@ function enterLevel(levelNumber, portalKey) {
 // not back at PLAYER_START, so returning doesn't strand them far from
 // the portal they might want to explore next -- and, just as
 // importantly, doesn't re-land them ON the door tile itself where this
-// same check would fire again on the very next frame.
+// same check would fire again on the very next frame. Same first-visit
+// check as enterLevel() gates the 3-2-1-GO! countdown -- in practice the
+// Hub is always already visited by the time this can run at all (you can
+// only get here by having left it through enterLevel() first, which
+// already marked it visited), so this never re-freezes on the way back.
 function returnToHub() {
+    const isFirstVisit = !(levelStates[HUB_LEVEL] && levelStates[HUB_LEVEL].isVisited);
+
     saveLevelState(currentLevel);
     loadLevelState(HUB_LEVEL);
 
     running = true;
-    respawnPositions(); // player + every ghost back to spawn, THEN the player gets moved onto the landing tile below
+    respawnPositions(isFirstVisit); // player + every ghost back to spawn, THEN the player gets moved onto the landing tile below
 
     const route = HUB_PORTAL_ROUTES[currentPortalKey];
     const landing = (route && route.landing) || PLAYER_START;
@@ -2047,7 +2266,15 @@ function checkGhostCollision() {
 // clean movement/AI state -- but leaves the maze, pellets, and score
 // untouched. Used both by a mid-run life loss (respawn in place) and by
 // resetGame() (as the "reposition everyone" half of a full restart).
-function respawnPositions() {
+//
+// showCountdown (default true, unchanged behaviour for every EXISTING
+// caller -- loseLife(), resetGame()) gates only the 3-2-1-GO! freeze at
+// the end. enterLevel()/returnToHub() pass false when the destination
+// level has already been visited before in this run, so re-entering a
+// level you've already started doesn't re-freeze the game with a
+// countdown every single time -- positions/timers still reset the same
+// as always, gameplay just resumes immediately instead of pausing.
+function respawnPositions(showCountdown = true) {
     player.col = PLAYER_START.col;
     player.row = PLAYER_START.row;
     player.x = PLAYER_START.col * TILE_SIZE;
@@ -2078,7 +2305,9 @@ function respawnPositions() {
     ghostModeTimer = 0;
     enemyReleaseClock = 0; // release timers restart from zero too
 
-    startCountdown(); // freeze everyone right where they just landed until the 3-2-1-GO! finishes
+    if (showCountdown) {
+        startCountdown(); // freeze everyone right where they just landed until the 3-2-1-GO! finishes
+    }
 }
 
 // Called whenever a ghost catches the player. Loses one life; if any
@@ -2453,6 +2682,11 @@ function loop(now) {
     drawCharacterSprite(player, playerFrameImages, COLORS.player, COLORS.playerOutline);
     if (isCountingDown) drawCountdownOverlay(); // on top of the map+characters, drawn every frame the countdown is active
     if (isGameOver) drawGameOver(); // drawn last so it sits on top of everything else
+    // Truly last of all -- a real CRT's scanlines would sit over the map,
+    // characters and every overlay alike, not just the maze. Only
+    // actually draws anything on a level whose LEVEL_VISUAL_STYLES entry
+    // picked 'scanlines'.
+    drawScanlineOverlayEffect();
     gameLoopId = requestAnimationFrame(loop);
 }
 
