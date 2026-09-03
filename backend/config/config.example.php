@@ -19,6 +19,19 @@
         die("Service temporarily unavailable. Please try again later.");
     }
 
-
+    // SMTP credentials for transactional email (see backend/send_email.php).
+    // Currently wired for Brevo (smtp-relay.brevo.com) -- 'password' is a
+    // Brevo SMTP key (Brevo dashboard -> SMTP & API -> SMTP tab), not your
+    // account password. Fill these in with your real values -- never commit
+    // real values here, that's exactly why config.php itself is gitignored.
+    $smtpConfig = [
+        'host'       => 'smtp-relay.brevo.com',
+        'port'       => 587,
+        'username'   => 'your-brevo-smtp-username',
+        'password'   => 'your-brevo-smtp-key',
+        'encryption' => 'tls',                 // 'tls' (STARTTLS, usually port 587) or 'ssl' (implicit TLS, usually port 465)
+        'from_email' => 'noose-system@cyberpunk.com',
+        'from_name'  => 'DMS NOOSE System',
+    ];
 
 ?>
