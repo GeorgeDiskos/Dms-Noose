@@ -59,8 +59,11 @@ def test_logout_confirmed_clears_session(page, test_user):
     page.click("#logoutConfirmConfirmBtn")
     page.wait_for_timeout(800)
 
-    assert page.url.rstrip("/").endswith("index.html")
-    assert page.evaluate("window.CyberAuth.loggedIn") is False
+    # Lands on the themed logout.html confirmation screen (not index.html --
+    # see handleLogout() in scripts/home.js), which doesn't load home.js
+    # itself, so window.CyberAuth isn't checkable here; the server-side
+    # session state is the authoritative check instead.
+    assert page.url.rstrip("/").endswith("logout.html")
 
     check = page.evaluate(
         "fetch('./backend/check_session.php', {cache:'no-store'}).then(r => r.json())"

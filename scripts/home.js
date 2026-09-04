@@ -226,15 +226,22 @@ document.addEventListener('DOMContentLoaded', function() {
         return true;
     }
 
-    // Entry point for "Add to Cart" buttons. Silent, e-commerce-standard
-    // add-to-cart: the item lands in the cart immediately regardless of
-    // login state -- no interrupting modal per item -- with just a toast
-    // to confirm it happened. The login-vs-guest decision is deferred all
-    // the way to checkout (see handleCheckoutClick() below), where it's
-    // asked ONCE for the whole order instead of once per product.
+    // Entry point for "Add to Cart" buttons. Logged-in shoppers get the
+    // silent e-commerce-standard flow: the item lands in the cart
+    // immediately, just a toast to confirm it happened. A guest gets
+    // asked EVERY time -- sign in, register, or continue as guest -- via
+    // the same #authGateModal checkout uses (see the AUTH GATE section
+    // below); the item itself isn't added until that's resolved one way
+    // or another (pendingCartItem holds it in the meantime). Closing the
+    // gate without choosing anything leaves the cart untouched.
     function requestAddToCart(beat) {
-        addToCart(beat);
-        showToast(`${beat.title} added to cart`);
+        if (window.CyberAuth && window.CyberAuth.loggedIn) {
+            addToCart(beat);
+            showToast(`${beat.title} added to cart`);
+            return;
+        }
+        pendingCartItem = beat;
+        openAuthGate('cart');
     }
 
     // Lightweight, non-blocking "added to cart" confirmation -- built and
@@ -345,8 +352,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.CyberCart = { getCart, addToCart, requestAddToCart, removeFromCart, renderCart, openCartPanel, closeCartPanel };
 
-    // ── AUTH GATE (asks the shopper to sign in / register / continue as
-    //    guest ONCE, at checkout -- see handleCheckoutClick() below) ──
+    // ── AUTH GATE (asks a guest shopper to sign in / register / continue
+    //    as guest -- both on every "Add to Cart" while logged out, see
+    //    requestAddToCart() above, AND at checkout, see
+    //    handleCheckoutClick() below. One shared modal, its copy swapped
+    //    per context by openAuthGate(context)) ──
     // userId starts null (guest) -- currentCartKey() above reads this to
     // pick the right cart namespace, so it's set for real the moment
     // check_session.php resolves below.
@@ -354,9 +364,32 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const GUEST_CHECKOUT_KEY = 'guestCheckout';
 
-    function openAuthGate() {
+    // Set by requestAddToCart() right before it opens the gate for an
+    // add-to-cart (not a checkout) -- holds the item that's waiting on the
+    // sign-in/register/guest decision. Null whenever the gate is open for
+    // checkout instead, which is how confirmGuest() below tells the two
+    // cases apart.
+    let pendingCartItem = null;
+
+    const AUTH_GATE_COPY = {
+        checkout: {
+            title: 'Ready to check out?',
+            subtitle: 'Sign in or create an account to save this order to your profile — or continue as a guest to check out now.',
+        },
+        cart: {
+            title: 'Add this to your cart?',
+            subtitle: 'Sign in or create an account to save it to your profile — or continue as a guest to add it now.',
+        },
+    };
+
+    function openAuthGate(context) {
         const overlay = document.getElementById('authGateOverlay');
         const modal = document.getElementById('authGateModal');
+        const title = document.getElementById('authGateTitle');
+        const subtitle = document.getElementById('authGateSubtitle');
+        const copy = AUTH_GATE_COPY[context] || AUTH_GATE_COPY.checkout;
+        if (title) title.textContent = copy.title;
+        if (subtitle) subtitle.textContent = copy.subtitle;
         if (overlay) overlay.classList.add('active');
         if (modal) modal.classList.add('active');
     }
@@ -368,20 +401,33 @@ document.addEventListener('DOMContentLoaded', function() {
         if (modal) modal.classList.remove('active');
     }
 
-    // Guest chose to continue without an account: remember that decision
-    // for the rest of THIS order (sessionStorage -- cleared automatically
-    // on tab close, and on handleLogout()'s sessionStorage.clear()), close
-    // the gate, and actually proceed with checkout now.
-    function confirmGuestCheckout() {
-        sessionStorage.setItem(GUEST_CHECKOUT_KEY, 'true');
+    // Guest chose to continue without an account. If the gate was opened
+    // for an add-to-cart, pendingCartItem holds the item -- add it now and
+    // stop there (this does NOT set the "decided for checkout" flag below,
+    // since the user asked for the gate to keep asking on every future
+    // Add to Cart, not just once). Otherwise this was the checkout gate:
+    // remember the decision for the rest of THIS order (sessionStorage --
+    // cleared automatically on tab close, and on handleLogout()'s
+    // sessionStorage.clear()) and actually proceed with checkout.
+    function confirmGuest() {
         hideAuthGate();
+        if (pendingCartItem) {
+            const item = pendingCartItem;
+            pendingCartItem = null;
+            addToCart(item);
+            showToast(`${item.title} added to cart`);
+            return;
+        }
+        sessionStorage.setItem(GUEST_CHECKOUT_KEY, 'true');
         proceedToCheckout();
     }
 
-    // Closed without choosing anything: checkout does NOT proceed. The
-    // cart is untouched -- the shopper just lands back where they were.
+    // Closed without choosing anything: nothing proceeds -- the pending
+    // cart item (if any) is dropped, the cart itself is untouched, and the
+    // shopper just lands back where they were.
     function dismissAuthGate() {
         hideAuthGate();
+        pendingCartItem = null;
     }
 
     function initAuthGate() {
@@ -391,7 +437,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (overlay) overlay.addEventListener('click', dismissAuthGate);
         if (closeBtn) closeBtn.addEventListener('click', dismissAuthGate);
-        if (guestBtn) guestBtn.addEventListener('click', confirmGuestCheckout);
+        if (guestBtn) guestBtn.addEventListener('click', confirmGuest);
     }
 
     // The actual "go to checkout" action, reached once the shopper is
@@ -413,7 +459,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (alreadyDecided) {
             proceedToCheckout();
         } else {
-            openAuthGate();
+            openAuthGate('checkout');
         }
     }
 
@@ -666,10 +712,11 @@ document.addEventListener('DOMContentLoaded', function() {
         // replace(), not href= -- drops the just-logged-out protected page
         // from the history stack entirely, instead of merely navigating
         // past it, so Back can't land on it even before the bfcache guard
-        // above ever gets a chance to run. Lands on the Home page, not
-        // Log In.html -- logging out isn't an error state that demands an
-        // immediate re-login, it's just a return to the public site.
-        window.location.replace('index.html');
+        // above ever gets a chance to run. Lands on logout.html -- a
+        // themed confirmation screen with its own links back to Home or
+        // Log In.html, rather than silently dropping the shopper back on
+        // Home with no acknowledgement that anything happened.
+        window.location.replace('logout.html');
     }
     window.handleLogout = handleLogout;
 

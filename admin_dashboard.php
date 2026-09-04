@@ -23,7 +23,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || $role !
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CYBER-NET | Admin Portal</title>
+    <title>Admin - Dashboard</title>
     <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {

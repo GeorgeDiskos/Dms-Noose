@@ -25,7 +25,7 @@ $csrfToken = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo htmlspecialchars($csrfToken); ?>">
-    <title>CYBER-NET | Manage Shop</title>
+    <title>Admin - Shop</title>
     <link rel="stylesheet" href="styles/homeStyle.css?v=21">
     <style>
         body {

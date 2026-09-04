@@ -53,7 +53,7 @@ if (isset($_GET['token'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Account Verification</title>
+    <title>Verify Account</title>
     <link rel="stylesheet" href="./styles/homeStyle.css?v=21">
     <style>
         body {
