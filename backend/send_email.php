@@ -14,10 +14,12 @@
 // requires below with a single `require __DIR__ . '/../vendor/autoload.php';`
 // -- nothing else in this file changes.
 //
-// SMTP provider: Brevo (smtp-relay.brevo.com:587, STARTTLS) -- see
-// $smtpConfig in backend/config/config.php (gitignored; config.example.php
-// has the template). Drop in a different host/port/username/password
-// there to switch providers, nothing in this file needs to change.
+// SMTP provider is whatever's configured in $smtpConfig, in
+// backend/config/config.php (gitignored; config.example.php has the
+// template) -- currently Mailtrap sandbox for local dev/testing. Drop in
+// a different host/port/username/password there (Brevo, SendGrid, your
+// production relay, ...) to switch providers; nothing in this file needs
+// to change.
 // ----------------------------------------------------------------
 require_once __DIR__ . '/PHPMailer/Exception.php';
 require_once __DIR__ . '/PHPMailer/PHPMailer.php';

@@ -81,6 +81,60 @@
             color: #fff !important;
         }
 
+        .change-password-btn {
+            border-color: #16dbf8 !important;
+            color: #16dbf8 !important;
+        }
+
+        .change-password-btn:hover {
+            background-color: #16dbf8 !important;
+            color: #03001e !important;
+            box-shadow: 0 0 18px #16dbf8;
+        }
+
+        #changePasswordStatus {
+            margin-top: 12px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        #changePasswordStatus.status-success {
+            color: #16dbf8;
+            text-shadow: 0 0 8px rgba(22, 219, 248, 0.5);
+        }
+
+        #changePasswordStatus.status-error {
+            color: #ff3333;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.5);
+        }
+
+        .delete-account-btn {
+            border-color: #ff3333 !important;
+            background-color: #ff3333 !important;
+            color: #fff !important;
+        }
+
+        .delete-account-btn:hover {
+            background-color: #cc0000 !important;
+            box-shadow: 0 0 18px #ff3333 !important;
+        }
+
+        #deleteAccountStatus {
+            margin-top: 18px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        #deleteAccountStatus.status-success {
+            color: #16dbf8;
+            text-shadow: 0 0 8px rgba(22, 219, 248, 0.5);
+        }
+
+        #deleteAccountStatus.status-error {
+            color: #ff3333;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.5);
+        }
+
         @media (max-width: 768px) {
             .profile-container {
                 padding: 28px 20px;
@@ -114,9 +168,30 @@
             <div class="btn-group">
                 <button onclick="goHome()">Back to Home</button>
                 <button class="logout-btn" onclick="logout()">Log Out</button>
+                <button class="change-password-btn" onclick="sendPasswordResetRequest()">Change Password</button>
+                <button class="delete-account-btn" onclick="openDeleteAccountConfirm()">Delete Account</button>
             </div>
+
+            <p id="changePasswordStatus"></p>
+            <p id="deleteAccountStatus"></p>
         </div>
     </main>
+
+    <!-- DELETE ACCOUNT CONFIRM MODAL -- reuses the site-wide
+         .logout-confirm-* classes from styles/homeStyle.css (same
+         overlay/panel/warning look already used for the logout confirm
+         and auth-gate modals), just with its own ids since this one is
+         scoped to profile.html only. -->
+    <div class="logout-confirm-overlay" id="deleteAccountConfirmOverlay"></div>
+    <div class="logout-confirm-modal" id="deleteAccountConfirmModal" role="alertdialog" aria-modal="true" aria-labelledby="deleteAccountConfirmTitle">
+        <div class="logout-confirm-icon">⚠️</div>
+        <h3 id="deleteAccountConfirmTitle">Delete Your Account?</h3>
+        <p>This permanently deletes your profile, cart, favorites and studio bookings -- it can't be undone. We'll email you a confirmation link; nothing is deleted until you click it.</p>
+        <div class="logout-confirm-actions">
+            <button type="button" class="logout-confirm-btn logout-confirm-cancel" id="deleteAccountCancelBtn">Cancel</button>
+            <button type="button" class="logout-confirm-btn logout-confirm-confirm" id="deleteAccountSendBtn">Send Confirmation Email</button>
+        </div>
+    </div>
 
     <div id="site-footer"></div>
 
@@ -148,6 +223,81 @@
             window.location.href = 'index.html';
         }
 
+        // ── CHANGE PASSWORD ───────────────────────────────────────────
+        // No confirm dialog needed (unlike Delete Account) -- this only
+        // ever sends an email, it never changes anything by itself. The
+        // actual password change happens on reset_password.php, once the
+        // emailed link is opened and the new password is entered twice.
+        function setChangePasswordStatus(message, isError) {
+            const statusEl = document.getElementById('changePasswordStatus');
+            statusEl.textContent = message;
+            statusEl.classList.remove('status-success', 'status-error');
+            statusEl.classList.add(isError ? 'status-error' : 'status-success');
+        }
+
+        function sendPasswordResetRequest() {
+            const btn = document.querySelector('.change-password-btn');
+            btn.disabled = true;
+            btn.textContent = 'Sending...';
+
+            fetch('./backend/request_password_reset.php', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    setChangePasswordStatus(data.message, data.status !== 'success');
+                })
+                .catch(() => {
+                    setChangePasswordStatus('A network error occurred. Please try again.', true);
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Change Password';
+                });
+        }
+
+        // ── DELETE ACCOUNT ────────────────────────────────────────────
+        // Two-step, same shape as the logout confirm modal: this dialog
+        // only ever triggers request_delete_account.php, which sends the
+        // actual deletion link by email -- nothing here deletes anything
+        // directly. The account is only ever deleted once that emailed
+        // link is clicked (see delete_account.php).
+        function openDeleteAccountConfirm() {
+            document.getElementById('deleteAccountConfirmOverlay').classList.add('active');
+            document.getElementById('deleteAccountConfirmModal').classList.add('active');
+        }
+
+        function closeDeleteAccountConfirm() {
+            document.getElementById('deleteAccountConfirmOverlay').classList.remove('active');
+            document.getElementById('deleteAccountConfirmModal').classList.remove('active');
+        }
+
+        function setDeleteAccountStatus(message, isError) {
+            const statusEl = document.getElementById('deleteAccountStatus');
+            statusEl.textContent = message;
+            statusEl.classList.remove('status-success', 'status-error');
+            statusEl.classList.add(isError ? 'status-error' : 'status-success');
+        }
+
+        function sendDeleteAccountRequest() {
+            const sendBtn = document.getElementById('deleteAccountSendBtn');
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Sending...';
+
+            fetch('./backend/request_delete_account.php', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    closeDeleteAccountConfirm();
+                    setDeleteAccountStatus(data.message, data.status !== 'success');
+                })
+                .catch(() => {
+                    closeDeleteAccountConfirm();
+                    setDeleteAccountStatus('A network error occurred. Please try again.', true);
+                })
+                .finally(() => {
+                    sendBtn.disabled = false;
+                    sendBtn.textContent = 'Send Confirmation Email';
+                });
+        }
+
         // Φορτώνουμε τα δεδομένα του προφίλ όταν ανοίγει η σελίδα
         document.addEventListener('DOMContentLoaded', function() {
             loadProfileData();
@@ -156,6 +306,10 @@
                 .then(html => {
                     document.getElementById('site-footer').innerHTML = html;
                 });
+
+            document.getElementById('deleteAccountConfirmOverlay').addEventListener('click', closeDeleteAccountConfirm);
+            document.getElementById('deleteAccountCancelBtn').addEventListener('click', closeDeleteAccountConfirm);
+            document.getElementById('deleteAccountSendBtn').addEventListener('click', sendDeleteAccountRequest);
         });
     </script>
 </body>
